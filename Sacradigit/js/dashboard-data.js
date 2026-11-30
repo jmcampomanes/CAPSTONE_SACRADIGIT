@@ -10,12 +10,13 @@ import { client } from '../../shared/js/amplify-init.js';
 import { currentUser, isHeadAdmin } from '../../shared/js/auth.js';
 import { mergeWeeklySchedule, recurringMassesForDate, timeToMinutes } from '../../shared/js/weekly-mass-schedule.js';
 import { mountNeedsYou } from './needs-you.js';
+import { localISO } from '../../shared/js/local-date.js';
 
 document.addEventListener('DOMContentLoaded', () => {
 
   mountNeedsYou(document.getElementById('needs-you'));
 
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayISO = localISO();
 
   function formatShortDate(input) {
     if (!input) return '—';

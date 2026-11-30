@@ -40,7 +40,7 @@
    ============================================ */
 
 import './amplify-init.js'; // makes sure Amplify is configured first
-import { twoFaPassed, markTwoFaPassed, clearTwoFa, twoFactorEnabled } from './two-factor.js';
+import { twoFaPassed, markTwoFaPassed, clearTwoFa, twoFactorEnabled, twoFactorReady } from './two-factor.js';
 import {
   signIn as cognitoSignIn, signUp as cognitoSignUp, confirmSignUp, resendSignUpCode,
   confirmSignIn, signOut as cognitoSignOut, fetchAuthSession, fetchUserAttributes,
@@ -85,6 +85,20 @@ function siteRoot() {
 }
 
 export const pageUrl = (rel) => siteRoot() + rel;
+
+/**
+ * The `?next=` value from the sign-in URL, but only if it is a path on THIS site.
+ * "/\\evil.com" and "//evil.com" both look like paths yet make the browser leave the site,
+ * so anything with a backslash, control character or foreign origin is dropped (null).
+ */
+export function safeNext(next) {
+  if (typeof next !== 'string' || !next.startsWith('/') || next.startsWith('//')) return null;
+  if (next.includes('\\') || /[\u0000-\u001f]/.test(next)) return null;
+  try {
+    const url = new URL(next, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : null;
+  } catch { return null; }
+}
 export const homeFor = (role) => pageUrl((ROLES[role] || ROLES.parishioner).home);
 
 // Set once the browser is leaving this page for another one: a check that
@@ -219,9 +233,14 @@ export async function guardPage(portal) {
   // Extra sign-in protection: if it's on and this tab hasn't entered the emailed code, go back to the code step.
   if (!twoFaPassed()) {
     let needsCode = false;
-    try { needsCode = await twoFactorEnabled(); } catch (err) { console.warn('Extra sign-in protection: check skipped', err); }
+    let answered = !twoFactorReady(); // the feature isn't deployed yet: nothing to check
+    if (!answered) {
+      try { needsCode = await twoFactorEnabled(); answered = true; } catch (err) { console.warn('Extra sign-in protection: check skipped', err); }
+    }
     if (needsCode) { goToLogin(); return new Promise(() => {}); }
-    markTwoFaPassed();
+    // A check that failed (offline, service hiccup) lets this page open but is NOT remembered,
+    // so the next page asks again instead of treating the whole tab as cleared.
+    if (answered) markTwoFaPassed();
   }
   markRole(user);
   const paint = () => paintUserCard(user);
@@ -276,7 +295,18 @@ document.addEventListener('click', (e) => {
 
 export async function signIn(email, password) {
   clearTwoFa(); // a new sign-in always starts without the email-code pass
-  const res = await cognitoSignIn({ username: email.trim().toLowerCase(), password });
+  const username = email.trim().toLowerCase();
+  let res;
+  try {
+    res = await cognitoSignIn({ username, password });
+  } catch (err) {
+    // Someone is still signed in on this browser (e.g. stopped at the email-code step, or another
+    // account). Cognito refuses a second sign-in, which left the form stuck on "already signed in".
+    if (err?.name !== 'UserAlreadyAuthenticatedException') throw err;
+    try { await cognitoSignOut(); } catch { /* already gone */ }
+    clearCache();
+    res = await cognitoSignIn({ username, password });
+  }
   if (res.isSignedIn) markActive();
   return res.nextStep?.signInStep || (res.isSignedIn ? 'DONE' : 'UNKNOWN');
 }
@@ -318,7 +348,13 @@ export async function signOut() {
 /** Cognito error → a sentence a parishioner can act on. */
 export function friendlyAuthError(err) {
   const name = err?.name || '';
+  const text = String(err?.message || '');
+  // Cognito answers NotAuthorizedException for several different problems; the message tells them apart.
+  if (name === 'NotAuthorizedException' && /disabled/i.test(text)) return 'This account has been disabled. Please contact the parish office.';
+  if (name === 'NotAuthorizedException' && /attempts exceeded/i.test(text)) return 'Too many attempts. Please wait a few minutes and try again.';
+  if (name === 'NotAuthorizedException' && /expired/i.test(text)) return 'Your temporary password has expired. Please ask the parish IT team to send a new invitation.';
   const map = {
+    PasswordResetRequiredException: 'You need to reset your password. Use “Forgot password” below.',
     NotAuthorizedException: 'Incorrect email or password.',
     UserNotFoundException: 'Incorrect email or password.',
     UsernameExistsException: 'An account with this email already exists. Try signing in instead.',

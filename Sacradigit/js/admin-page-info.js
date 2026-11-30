@@ -17,6 +17,10 @@ const PAGE_INFO = {
     title: 'What’s on this page?',
     text: 'Who added, edited, deleted or opened a parishioner’s archive record, certificate request or profile, and exactly which details changed. Pick an account to see only its changes, and export the list as a CSV.',
   },
+  'recycle-bin.html': {
+    title: 'What’s on this page?',
+    text: 'Everything staff deleted in the last 30 days. Restore an item to put it back exactly as it was, or delete it permanently to remove it right away. Anything left here for 30 days is removed automatically.',
+  },
   'families.html': {
     title: 'What’s on this page?',
     text: 'Every family the records show: couples from marriage records, and children linked to the parents named on certificate requests. Open a family to see its people and their records.',

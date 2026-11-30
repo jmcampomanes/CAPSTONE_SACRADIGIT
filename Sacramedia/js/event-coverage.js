@@ -9,6 +9,7 @@
    ============================================ */
 
 import { client } from '../../shared/js/amplify-init.js';
+import { binNote, isArchiving } from '../../shared/js/recycle-bin.js';
 import { currentUserName } from '../../shared/js/auth.js';
 import { importLocalEntries } from './media-local-import.js';
 import { showToast, confirmDialog } from '../../Sacradigit/js/admin-ui.js';
@@ -190,7 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (deleteId) {
       const r = requests.find(x => x.id === deleteId);
       if (!r) return;
-      if (!(await confirmDialog({ title: `Remove "${r.eventName}" from the list?`, message: 'The coverage request is deleted for everyone on the Media team.', confirmLabel: 'Remove', tone: 'danger' }))) return;
+      if (!(await confirmDialog({ title: `Remove "${r.eventName}" from the list?`, message: `The coverage request is removed for everyone on the Media team. ${binNote('EventCoverageRequest', '')}`.trim(), confirmLabel: 'Remove', tone: 'danger' }))) return;
       try {
         const { errors } = await model.delete({ id: deleteId });
         if (errors) throw new Error(errors.map(er => er.message).join('; '));

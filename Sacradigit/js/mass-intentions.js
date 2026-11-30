@@ -23,6 +23,7 @@ import { showToast, reportEmail } from './admin-ui.js';
 import { trackArrivals, isFresh } from '../../shared/js/motion.js'; // new rows arrive gold (motion-guide.html)
 import { notifyMassIntentionUpdate } from '../../shared/js/email-notify.js';
 import { trackingId } from '../../shared/js/tracking-id.js';
+import { localISO } from '../../shared/js/local-date.js';
 
 document.addEventListener('DOMContentLoaded', () => {
 
@@ -34,7 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function nameDisplay(n) { return formatFullName(normalizeName(n)); }
 
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayISO = localISO();
   // Local date (UTC would still say "yesterday" before 8 AM in the Philippines)
   const localTodayISO = () => new Date().toLocaleDateString('en-CA');
 

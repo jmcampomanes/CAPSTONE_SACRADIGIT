@@ -19,6 +19,7 @@
    ============================================ */
 
 import { client } from '../../shared/js/amplify-init.js';
+import { binNote, isArchiving } from '../../shared/js/recycle-bin.js';
 import { currentUserName, isHeadAdmin } from '../../shared/js/auth.js';
 import { parishionerKey } from '../../shared/js/badges.js';
 import {
@@ -429,7 +430,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (b.dataset.act === 'del-payment') {
       const p = payments.find(x => x.id === b.dataset.id);
       if (!p) return;
-      const sure = await confirmDialog({ title: `Delete the ${peso(p.amount)} payment?`, message: 'Only for a payment entered by mistake. It can’t be brought back.', confirmLabel: 'Delete', tone: 'danger' });
+      const sure = await confirmDialog({ title: `Delete the ${peso(p.amount)} payment?`, message: `Only for a payment entered by mistake. ${binNote('NichePayment', 'It can’t be brought back.')}`, confirmLabel: 'Delete', tone: 'danger' });
       if (!sure) return;
       try { await remove(client, 'NichePayment', p.id); showToast('Payment deleted.'); }
       catch (err) { showToast(err.message || 'Couldn’t delete the payment.', true); }
@@ -557,7 +558,7 @@ document.addEventListener('DOMContentLoaded', () => {
       $('sec-warn').classList.remove('hidden');
       return;
     }
-    const sure = await confirmDialog({ title: `Delete ${s.name}?`, message: 'Its niches disappear from the map.', confirmLabel: 'Delete', tone: 'danger' });
+    const sure = await confirmDialog({ title: `Delete ${s.name}?`, message: `Its niches disappear from the map. ${binNote('ColumbarySection', '')}`.trim(), confirmLabel: 'Delete', tone: 'danger' });
     if (!sure) return;
     try {
       await remove(client, 'ColumbarySection', s.id);

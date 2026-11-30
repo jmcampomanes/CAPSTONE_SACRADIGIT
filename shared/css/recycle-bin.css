@@ -1,0 +1,33 @@
+/* ============================================
+   Recycle Bin page (shared/js/recycle-bin-view.js)
+   Used by the Admin and ITech portals.
+   ============================================ */
+
+.rb-notice { border: 1px solid #fcd34d; background: #fffbeb; color: #78350f; border-radius: 12px; padding: 1rem 1.25rem; font-size: 0.875rem; line-height: 1.5; }
+.rb-notice b { font-weight: 700; }
+.rb-intro { padding: 0.75rem 1.25rem 0; font-size: 0.8125rem; color: #4b5563; }
+.rb-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem; }
+.rb-filters .form-input { width: auto; max-width: 100%; }
+.rb-filters .rb-search { flex: 1 1 16rem; min-width: 12rem; }
+.rb-name { font-weight: 600; color: #111827; margin: 0; }
+.rb-sub { font-size: 0.75rem; color: #6b7280; }
+.rb-more { margin-top: 0.25rem; }
+.rb-more summary { cursor: pointer; font-size: 0.75rem; color: #6b7280; }
+.rb-more ul { margin: 0.35rem 0 0; padding-left: 1.1rem; font-size: 0.78rem; color: #374151; list-style: disc; }
+.rb-days { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.6rem; border-radius: 999px; background: #eef0f7; color: #374151; white-space: nowrap; }
+.rb-days-low { background: #fee2e2; color: #991b1b; }
+.rb-actions { white-space: nowrap; text-align: right; }
+.rb-actions .btn-filter { margin-left: 0.35rem; }
+.rb-danger { color: #b91c1c; border-color: #fca5a5; }
+.rb-danger:hover { background: #fef2f2; }
+.rb-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.75rem 1.25rem; border-top: 1px solid #e5e7eb; font-size: 0.8125rem; color: #6b7280; }
+.rb-foot button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+:root[data-theme="dark"] .rb-notice { background: #3b2f12; border-color: #7c5e10; color: #fde68a; }
+:root[data-theme="dark"] .rb-intro, :root[data-theme="dark"] .rb-more ul { color: #b6bdca; }
+:root[data-theme="dark"] .rb-name { color: #f1f3f7; }
+:root[data-theme="dark"] .rb-days { background: #242c3e; color: #e5e7eb; }
+:root[data-theme="dark"] .rb-days-low { background: #3a1a1f; color: #fecaca; }
+:root[data-theme="dark"] .rb-danger { color: #fca5a5; border-color: #7f1d1d; }
+:root[data-theme="dark"] .rb-danger:hover { background: #3a1a1f; }
+:root[data-theme="dark"] .rb-foot { border-color: #2a3346; color: #b6bdca; }

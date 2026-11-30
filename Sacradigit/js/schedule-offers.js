@@ -35,10 +35,11 @@ import { uploadedFileUrl } from '../../shared/js/requirement-uploads.js';
 import { initPublicBaptismPanel } from './public-baptism-panel.js';
 import { BAPTISM_TYPE_KEY, NOT_SPECIFIED, baptismTypeOf, serviceLabel, detailsWithBaptismType } from '../../shared/js/public-baptism.js';
 import { trackingId } from '../../shared/js/tracking-id.js';
+import { localISO } from '../../shared/js/local-date.js';
 
 document.addEventListener('DOMContentLoaded', () => {
 
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayISO = localISO();
 
   let offers = []; // kept in sync via observeQuery, each has .id
   let closures = []; // 'No Services (Parish Closed)' date ranges from Special Schedules

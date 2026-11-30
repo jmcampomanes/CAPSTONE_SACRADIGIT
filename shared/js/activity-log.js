@@ -20,6 +20,7 @@
    ============================================ */
 
 import outputs from '../../amplify_outputs.json';
+import { takeArchivedFlag } from './recycle-bin.js';
 
 const STAFF_ROLES = { admin: 'Head Admin', staff: 'Secretary', media: 'Media Team', itech: 'IT Team' };
 
@@ -27,7 +28,8 @@ const STAFF_ROLES = { admin: 'Head Admin', staff: 'Secretary', media: 'Media Tea
 // activity, chat (read markers would flood the log), and writes that already
 // log themselves with more detail (bookings via logBookingAction).
 const SKIP_MODELS = new Set(['AccessLog', 'ChatMessage', 'MassCheckIn', 'ParishionerPreference', 'LivestreamSession', 'PrayerReaction',
-  'ColumbarySection', 'NicheReservation', 'NichePayment']); // the Columbary page logs these itself, in words
+  'ColumbarySection', 'NicheReservation', 'NichePayment', // the Columbary page logs these itself, in words
+  'ArchivedItem']); // the Recycle Bin's own copies (restoring and purging are logged by recycle-bin.js)
 const SKIP_OPS = new Set(['Blessing.create', 'Blessing.update', 'FacilityBooking.delete']);
 
 const MODEL_LABELS = {
@@ -135,7 +137,8 @@ export function installActivityLog(client) {
         if (result && !result.errors && signedInStaff()) {
           // update/delete return the full record, so the name is known even
           // when only { id, status } was sent.
-          logActivity(VERB[op], describe(model, { ...(input || {}), ...(result.data || {}) }), {
+          const archived = op === 'delete' && takeArchivedFlag(model, input?.id); // deleted from the page, kept for 30 days
+          logActivity(VERB[op], describe(model, { ...(input || {}), ...(result.data || {}) }) + (archived ? ' — moved to the Recycle Bin' : ''), {
             targetType: model, targetId: result.data?.id || input?.id, before, after: op === 'delete' ? undefined : input,
           });
         }

@@ -55,4 +55,8 @@ amplify_outputs.json                Amplify backend config (keep at the root)
 | Consent text                              | `shared/js/consent.js`                    |
 | Backend work still to deploy              | `BACKEND_CHANGES.md`                      |
 | Sign-in, roles, redirects                 | `shared/js/auth.js`                       |
+| Extra sign-in protection (email code)     | `shared/js/two-factor.js`, `landing/login.js` (server side: BACKEND_CHANGES.md C3) |
+| Deleted items and the 30-day archive      | `shared/js/recycle-bin.js` (rules), `shared/js/recycle-bin-view.js` (page); pages `Sacradigit/recycle-bin.html`, `Sacraitech/itech-recycle-bin.html` (BACKEND_CHANGES.md C1) |
+| "SYSTEM GENERATED" watermark on certificates | `shared/js/cert-watermark.js`, opened from `user/js/user-my-requests.js` |
+| Today's date / this month (parish time)   | `shared/js/local-date.js` — never use `toISOString().slice(0, 10)` for a calendar date |
 | Dark mode                                 | run `node tools/build-dark-theme.mjs` (writes `shared/css/theme-dark.css`) |

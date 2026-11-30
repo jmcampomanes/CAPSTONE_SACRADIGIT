@@ -25,7 +25,32 @@ export const twoFaPassed = () => { try { return sessionStorage.getItem(TWOFA_FLA
 export const markTwoFaPassed = () => { try { sessionStorage.setItem(TWOFA_FLAG, 'ok'); } catch { /* storage blocked */ } };
 export const clearTwoFa = () => { try { sessionStorage.removeItem(TWOFA_FLAG); } catch { /* storage blocked */ } };
 
+/** True once the loginCode backend function is deployed (amplify_outputs.json lists the mutation). */
+export const twoFactorReady = () => typeof client.mutations?.loginCode === 'function';
+
+/** How long "Send a new code" stays disabled, so nobody floods an inbox (the backend limits it too). */
+export const RESEND_SECONDS = 30;
+
+/** Disables `btn` for a while and counts down on it. Returns nothing; restores its own label. */
+export function startCooldown(btn, seconds = RESEND_SECONDS) {
+  if (!btn) return;
+  const label = btn.dataset.label || btn.textContent;
+  btn.dataset.label = label;
+  let left = seconds;
+  btn.disabled = true;
+  btn.textContent = `${label} (${left}s)`;
+  const timer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = label; return; }
+    btn.textContent = `${label} (${left}s)`;
+  }, 1000);
+}
+
+/** The six digits in `value`, or '' when it isn't exactly six digits. */
+export const cleanCode = (value) => { const v = String(value || '').replace(/\D/g, ''); return v.length === 6 ? v : ''; };
+
 async function call(action, purpose, code) {
+  if (!twoFactorReady()) throw new Error('Extra sign-in protection isn’t available yet. Please try again later.');
   const { data, errors } = await client.mutations.loginCode({ action, purpose, code });
   if (errors?.length) throw new Error('We could not reach the sign-in service. Please try again.');
   const res = typeof data === 'string' ? JSON.parse(data) : data;
@@ -38,7 +63,11 @@ export const twoFactorEnabled = async () => !!(await call('status')).enabled;
 /** Emails a fresh code. purpose: 'signin' | 'enable' | 'disable'. Resolves { hint: 'ma****@gmail.com', minutes }. */
 export const sendTwoFactorCode = (purpose) => call('send', purpose);
 /** Checks the code. Resolves { verified, enabled }; rejects with a sentence to show the person. */
-export const checkTwoFactorCode = (purpose, code) => call('verify', purpose, code);
+export const checkTwoFactorCode = (purpose, code) => {
+  const clean = cleanCode(code);
+  if (!clean) return Promise.reject(new Error('Please enter the 6-digit code from your email.'));
+  return call('verify', purpose, clean);
+};
 
 /* ---------- on/off switch on a profile page ---------- */
 
@@ -85,6 +114,7 @@ function codeDialog(purpose) {
         const { hint, minutes } = await sendTwoFactorCode(purpose);
         $('[data-msg]').textContent = `We emailed a 6-digit code to ${hint}. It expires in ${minutes} minutes.`;
         input.focus();
+        startCooldown($('[data-resend]'));
       } catch (e) { $('[data-msg]').textContent = 'We could not send the code.'; err(e.message); }
     }
     async function confirm() {

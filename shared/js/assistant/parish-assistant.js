@@ -24,8 +24,9 @@ import { askAssistant } from './ai-chat-client.js';
 import { quickAnswer } from './quick-answers.js';
 import { FACILITIES, FUNDS, REQUIREMENTS, CERTIFICATES, OFFERING_PER_INTENTION, PORTAL_DIRECTORY } from './assistant-knowledge.js';
 import { loadParishContact } from '../parish-info.js';
+import { localISO } from '../local-date.js';
 
-const toISO = (d) => d.toISOString().slice(0, 10);
+const toISO = (d) => localISO(d);
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
 const STARTER_CHIPS = {

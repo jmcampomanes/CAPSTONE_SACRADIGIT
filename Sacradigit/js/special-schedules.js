@@ -11,11 +11,13 @@
    ============================================ */
 
 import { client } from '../../shared/js/amplify-init.js';
+import { binNote, isArchiving } from '../../shared/js/recycle-bin.js';
 import { showToast } from './admin-ui.js';
+import { localISO } from '../../shared/js/local-date.js';
 
 document.addEventListener('DOMContentLoaded', () => {
 
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayISO = localISO();
 
   let schedules = []; // kept in sync via observeQuery, each has .id
 
@@ -504,7 +506,7 @@ document.addEventListener('DOMContentLoaded', () => {
     deleteModalTitle.textContent = deleteIsPermanent ? 'Delete Special Schedule' : 'Cancel Special Schedule';
     deleteSubmitBtn.textContent  = deleteIsPermanent ? 'Delete Schedule' : 'Cancel Schedule';
     deleteModalText.innerHTML = deleteIsPermanent
-      ? `Permanently delete <span class="font-semibold text-gray-900">${escapeHtml(s.name)}</span>? This can't be undone.`
+      ? `Delete <span class="font-semibold text-gray-900">${escapeHtml(s.name)}</span>? ${escapeHtml(binNote('SpecialSchedule', 'This can\'t be undone.'))}`
       : `Cancel <span class="font-semibold text-gray-900">${escapeHtml(s.name)}</span>? It moves to the Cancelled tab${s.type === 'No Services (Parish Closed)' ? ' and stops blocking service bookings' : ''}. You can restore it later.`;
     openModal(deleteModal);
   }

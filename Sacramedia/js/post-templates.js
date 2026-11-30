@@ -8,6 +8,7 @@
    ============================================ */
 
 import { client } from '../../shared/js/amplify-init.js';
+import { binNote, isArchiving } from '../../shared/js/recycle-bin.js';
 import { importLocalEntries } from './media-local-import.js';
 import { showToast, confirmDialog } from '../../Sacradigit/js/admin-ui.js';
 
@@ -217,7 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (deleteId) {
       const t = templates.find(x => x.id === deleteId);
       if (!t) return;
-      if (!(await confirmDialog({ title: `Delete the "${t.title}" template?`, message: 'This can’t be undone.', confirmLabel: 'Delete template', tone: 'danger' }))) return;
+      if (!(await confirmDialog({ title: `Delete the "${t.title}" template?`, message: binNote('PostTemplate'), confirmLabel: 'Delete template', tone: 'danger' }))) return;
       try {
         const { errors } = await model.delete({ id: deleteId });
         if (errors) throw new Error(errors.map(er => er.message).join('; '));

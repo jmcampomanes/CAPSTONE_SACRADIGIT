@@ -4,6 +4,7 @@
    ============================================ */
 
 import { client } from '../../shared/js/amplify-init.js';
+import { binNote, isArchiving } from '../../shared/js/recycle-bin.js';
 import { currentUserName, isHeadAdmin } from '../../shared/js/auth.js';
 import { logActivity } from '../../shared/js/activity-log.js';
 import { readNameFields, setNameFields, nameFieldsFilled, formatFullName } from '../../shared/js/name-utils.js';
@@ -344,7 +345,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const what = ids.length === 1 ? `the record for "${first?.fullName || 'this person'}"` : `${ids.length} records`;
     const sure = await confirmDialog({
       title: `Delete ${what}?`,
-      message: 'This can’t be undone. The scanned files stay in storage.',
+      message: `${binNote('ParishRecord')} The scanned files stay in storage.`,
       confirmLabel: ids.length === 1 ? 'Delete record' : `Delete ${ids.length} records`,
       tone: 'danger',
     });
@@ -367,7 +368,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const done = results.filter(Boolean).length;
     const failed = results.length - done;
     if (failed) showToast(`${done} deleted, ${failed} couldn't be deleted. Please try again.`, true);
-    else showToast(done === 1 ? 'Record deleted.' : `${done} records deleted.`);
+    else showToast(isArchiving('ParishRecord') ? `${done === 1 ? 'Record' : `${done} records`} moved to the Recycle Bin.` : (done === 1 ? 'Record deleted.' : `${done} records deleted.`));
     renderRecords();
     return done > 0;
   }

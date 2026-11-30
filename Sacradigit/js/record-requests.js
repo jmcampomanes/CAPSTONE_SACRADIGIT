@@ -24,6 +24,7 @@ import { trackArrivals, isFresh } from '../../shared/js/motion.js'; // new rows 
 const recipientEmail = (r) => r?.email || ''; // saved when the parishioner submits; never the owner (staff for office-made requests)
 const certEmail = (r, status, reason) => notifyCertificateUpdate({ to: recipientEmail(r), name: r.requesterName, certificateType: r.certificateType, status, reason });
 import { trackingId } from '../../shared/js/tracking-id.js';
+import { localISO } from '../../shared/js/local-date.js';
 
 document.addEventListener('DOMContentLoaded', () => {
 
@@ -1153,7 +1154,7 @@ document.addEventListener('DOMContentLoaded', () => {
     prefillCertFieldsFromDetails(requestDetailsToCertField, details, certNameFieldIds);
 
     document.getElementById('cert-priest').value = 'Fredrick Edward C. Simon';
-    document.getElementById('cert-dated').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('cert-dated').value = localISO();
 
     openModal(generateCertModal);
   }
@@ -1226,7 +1227,7 @@ document.addEventListener('DOMContentLoaded', () => {
     prefillCertFieldsFromDetails(requestDetailsToConfirmationCertField, details, confirmationCertNameFieldIds);
 
     document.getElementById('confirm-cert-bishop').value = document.getElementById('confirm-cert-bishop').value || 'Honesto F. Ongtioco';
-    document.getElementById('confirm-cert-dated').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('confirm-cert-dated').value = localISO();
 
     openModal(generateConfirmationCertModal);
   }
@@ -1291,7 +1292,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('fc-cert-priest').value = 'Fredrick Edward C. Simon';
     document.getElementById('fc-cert-purpose').value = r.purpose || '';
-    document.getElementById('fc-cert-dated').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('fc-cert-dated').value = localISO();
 
     openModal(generateFirstCommunionCertModal);
   }
@@ -1372,7 +1373,7 @@ document.addEventListener('DOMContentLoaded', () => {
     prefillCertFieldsFromDetails(requestDetailsToMarriageCertField, details, marriageCertNameFieldIds);
 
     document.getElementById('marriage-cert-priest').value = 'Fredrick Edward C. Simon';
-    document.getElementById('marriage-cert-dated').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('marriage-cert-dated').value = localISO();
 
     openModal(generateMarriageCertModal);
   }
@@ -1447,7 +1448,7 @@ document.addEventListener('DOMContentLoaded', () => {
     prefillCertFieldsFromDetails(requestDetailsToDeathCertField, details, deathCertNameFieldIds);
 
     document.getElementById('death-cert-priest').value = 'Fredrick Edward C. Simon';
-    document.getElementById('death-cert-dated').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('death-cert-dated').value = localISO();
 
     openModal(generateDeathCertModal);
   }

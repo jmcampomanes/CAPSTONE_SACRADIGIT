@@ -29,6 +29,7 @@ import { notifyServiceUpdate } from '../../shared/js/email-notify.js';
 import { coupleEmails } from '../../shared/js/wedding-rules.js';
 import { showToast, reportEmail } from './admin-ui.js';
 import { trackingId } from '../../shared/js/tracking-id.js';
+import { localISO } from '../../shared/js/local-date.js';
 
 // Where this request's emails go: saved on the record when the parishioner
 // submits it (or typed in by the office for a walk-in). Never the record's
@@ -37,7 +38,7 @@ const recipientEmail = (r) => r?.email || '';
 
 document.addEventListener('DOMContentLoaded', () => {
 
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayISO = localISO();
 
   let upcoming = [];
   let requests = [];

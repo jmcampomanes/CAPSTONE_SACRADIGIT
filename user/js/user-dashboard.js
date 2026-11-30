@@ -17,6 +17,7 @@ import { mountCheckInCard } from './checkin-card.js';
 import { mountNextUpCard } from './next-up-card.js';
 import { openCheckInScanner } from './checkin-scanner.js';
 import { checkInReady } from '../../shared/js/mass-checkin.js';
+import { localISO } from '../../shared/js/local-date.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   mountCheckInCard(document.getElementById('checkin-card'));
@@ -24,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   mountBadgeStrip(document.getElementById('fj-badge-strip'));
 
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayISO = localISO();
 
   /* --- Watch Live banner ---
      Appears the moment the media team clicks "Go Live" on

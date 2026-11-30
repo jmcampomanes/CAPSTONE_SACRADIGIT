@@ -22,6 +22,7 @@
 
 import { nameFieldsHtml, readNameFields, setNameFields, nameFieldsFilled } from './name-utils.js';
 import { stepHistory } from './step-history.js';
+import { localISO } from './local-date.js';
 
 /** "Add Guardian" relationship options — "Other" reveals a text box. */
 export const GUARDIAN_RELATIONSHIPS = [
@@ -31,7 +32,7 @@ export const GUARDIAN_RELATIONSHIPS = [
 
 // Date fields: nothing in the future, and a 4-digit-year floor keeps the
 // native picker's year spinner from producing dates like "20000-11-11".
-export const TODAY_ISO = new Date().toISOString().slice(0, 10);
+export const TODAY_ISO = localISO();
 export const MIN_DATE_ISO = '1900-01-01';
 
 /** True for a real YYYY-MM-DD date between 1900 and this year (empty counts as fine). */

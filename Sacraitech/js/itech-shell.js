@@ -134,6 +134,7 @@ export function actionKind(action = '') {
 // One toast for every staff portal: errors stay until closed, success fades (../../Sacradigit/js/admin-ui.js).
 export { showToast } from '../../Sacradigit/js/admin-ui.js';
 import { openDialog } from '../../Sacradigit/js/admin-ui.js';
+import { isArchiving, RETENTION_DAYS } from '../../shared/js/recycle-bin.js';
 
 /**
  * Audit trail for IT actions (role changes, file deletions, exports).
@@ -172,6 +173,16 @@ export async function confirmPermanentDelete(file) {
   try {
     if (file.url && !isExternalUrl(file.url)) linked = (await listAll('ParishRecord')).filter(r => r.fileURL === file.url).length;
   } catch (err) { console.warn('Could not check linked records:', err); }
+  // With the Recycle Bin on, this is not final: the file waits there for 30 days and can be restored.
+  if (isArchiving('CloudFile')) {
+    return openDialog({
+      title: `Delete “${file.name}”?`,
+      message: (linked ? `${linked} archive record${linked === 1 ? ' links' : 's link'} to this file. ` : '')
+        + `It moves to the Recycle Bin and is removed for good after ${RETENTION_DAYS} days. You can restore it until then.`,
+      confirmLabel: 'Move to Recycle Bin',
+      tone: 'danger',
+    });
+  }
   return openDialog({
     title: `Delete “${file.name}” for good?`,
     message: (linked ? `${linked} archive record${linked === 1 ? ' links' : 's link'} to this file and will lose ${linked === 1 ? 'its' : 'their'} scan. ` : '')

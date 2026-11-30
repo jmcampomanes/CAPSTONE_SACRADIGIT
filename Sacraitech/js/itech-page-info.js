@@ -26,6 +26,10 @@ const PAGE_INFO = {
     title: 'What’s on this page?',
     text: 'The parish’s address, office hours and contact details. The Parish Assistant uses them to answer parishioners’ questions.',
   },
+  'itech-recycle-bin.html': {
+    title: 'What’s on this page?',
+    text: 'Everything staff deleted in the last 30 days, including files. Restore an item to put it back, or delete it permanently to remove it (and its stored file) right away. Anything left here for 30 days is removed automatically.',
+  },
   'itech-roles.html': {
     title: 'What’s on this page?',
     text: 'Everyone who can sign in, and their role. A person’s role decides which portal they can open and what they can change there.',

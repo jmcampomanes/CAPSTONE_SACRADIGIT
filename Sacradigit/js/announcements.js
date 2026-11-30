@@ -25,6 +25,7 @@
    ============================================ */
 
 import { client } from '../../shared/js/amplify-init.js';
+import { binNote, isArchiving } from '../../shared/js/recycle-bin.js';
 import { isHeadAdmin, currentUser, currentUserName } from '../../shared/js/auth.js';
 import { createTimePicker, displayTime } from '../../shared/js/time-picker.js';
 import { uploadData, getUrl } from 'aws-amplify/storage';
@@ -1139,6 +1140,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!a) return;
     deleteTargetId = id;
     deleteTargetTitle.textContent = a.title;
+    document.getElementById('delete-note').textContent = binNote('Announcement', 'This cannot be undone.');
+    document.getElementById('delete-confirm-submit').textContent = isArchiving('Announcement') ? 'Move to Recycle Bin' : 'Delete Permanently';
     openModal(deleteModal);
   }
 
@@ -1152,7 +1155,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const result = await client.models.Announcement.delete({ id: deleteTargetId });
       if (result.errors) throw new Error(result.errors.map(e => e.message).join('; '));
       closeModal(deleteModal);
-      showToast(`"${a ? a.title : 'Announcement'}" deleted.`);
+      showToast(`"${a ? a.title : 'Announcement'}" ${isArchiving('Announcement') ? 'moved to the Recycle Bin' : 'deleted'}.`);
       deleteTargetId = null;
     } catch (err) {
       console.error(err);

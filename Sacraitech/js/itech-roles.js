@@ -13,6 +13,7 @@ import { matrixHtml } from '../../shared/js/permissions.js';
 import { escapeHtml, showToast, logItAction, openModal, closeModal, wireModals, ROLE_ACCESS, ELEVATED } from './itech-shell.js';
 import { ROLES } from '../../shared/js/auth.js';
 import { confirmDialog } from '../../Sacradigit/js/admin-ui.js';
+import { binNote, isArchiving } from '../../shared/js/recycle-bin.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -145,7 +146,7 @@ $('roles-grid').addEventListener('click', async (e) => {
   if (!role) return;
   const sure = await confirmDialog({
     title: `Delete the “${role.role}” note?`,
-    message: 'This only removes the note. Nobody’s access changes.',
+    message: `This only removes the note. Nobody’s access changes. ${binNote('Role', '')}`.trim(),
     confirmLabel: 'Delete note',
     tone: 'danger',
   });

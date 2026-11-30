@@ -267,3 +267,68 @@ Do not try to fix these unless asked; each would need frontend changes.
 - **Announcement review** runs in the browser. Banns and public baptism dates publish directly through the same `Announcement.update`, so `published` can't be locked to a mutation yet.
 - **`CertificateRequest` and `FacilityBooking`:** an owner can still create a row with any status.
 - **`AccessLog.userName`** is what the browser sends. `actorKey` is also browser-sent, so a staff member could forge an entry. A later fix is a Lambda that reads the name from the token.
+
+---
+
+# Added later: Recycle Bin, watermark and sign-in hardening
+
+These are not part of Stage A or B. Each one is safe to deploy on its own, and the frontend already checks `amplify_outputs.json` before using it, so nothing breaks while they wait.
+
+## C1. Recycle Bin (30-day archive for deleted records)
+
+Frontend: `shared/js/recycle-bin.js` (the rules), `shared/js/recycle-bin-view.js` (the page), `Sacradigit/recycle-bin.html`, `Sacraitech/itech-recycle-bin.html`.
+
+When staff delete a record, the browser first saves a full copy in `ArchivedItem`, then deletes the original. Until this model is deployed, `client.models.ArchivedItem` doesn't exist and deletes behave exactly as before (no archive, no promise on screen).
+
+```ts
+ArchivedItem: a.model({
+  sourceModel: a.string().required(),  // 'ParishRecord', 'Announcement', 'CloudFile', ...
+  sourceId: a.string().required(),     // the id the record had, reused when it is restored
+  label: a.string().required(),        // 'Announcement — Easter Schedule', shown in the bin
+  snapshot: a.json().required(),       // the whole row, as JSON text
+  filePath: a.string(),                // CloudFile only: the S3 object to remove when purged
+  deletedBy: a.string(),               // 'Maria Cruz · Head Admin'
+  deletedAt: a.datetime().required(),
+  purgeAfter: a.datetime().required(), // deletedAt + 30 days
+}).authorization((allow) => [
+  allow.groups(['admin', 'staff', 'itech']).to(['create', 'read', 'update', 'delete']),
+  allow.groups(['media']).to(['create', 'delete']),   // the Media team can delete, but can't browse the bin
+]),
+```
+
+Rules the frontend relies on:
+
+- Parishioners get no access at all. Their own cancellations are never archived.
+- Add a secondary index on `purgeAfter` if you want the purge below to avoid a full scan.
+- `snapshot` can be large (announcements with media). The row must stay under DynamoDB's 400 KB limit; the frontend does not trim it.
+
+**Scheduled purge.** The browser already removes expired items once a day when a Head Admin, Secretary or IT member signs in, but that only runs when someone visits. Add the real job:
+
+```ts
+export const purgeArchive = defineFunction({ name: 'purge-archive', schedule: 'every 24h' });
+```
+
+For each `ArchivedItem` with `purgeAfter` before now: if `filePath` is set and no `ParishRecord.fileURL` equals it, delete that S3 object; then delete the row. Give the function `allow.resource(purgeArchive)` on `ArchivedItem` and `ParishRecord` (read), plus delete on the storage bucket. Log one `AccessLog` entry per run, not one per item.
+
+**Which models are archived** is the `KIND` list at the top of `shared/js/recycle-bin.js`. `PaymentRecord`, `AccessLog`, `ParishSettings` and `Donation` are deliberately NOT in it: money and audit rows should not be deletable from the portals at all.
+
+## C2. Watermarked certificate copy (optional, closes a gap)
+
+Frontend: `shared/js/cert-watermark.js`. A parishioner who opens a system-generated certificate sees it with a diagonal "SYSTEM GENERATED" watermark and a footer, and can only download the stamped picture.
+
+The stamp is drawn in the browser. A technically skilled person could still read the clean file's signed URL from the network tab, because parishioners are allowed to read `certificateUploads/`. To close that for good:
+
+1. Make `viewCertificate(requestId)` a query that checks the caller owns the request and it is `released`, loads the PNG from S3, draws the same watermark (any image library, e.g. `sharp`), and returns a short-lived signed URL to the **stamped** copy under `certificateViews/`.
+2. Remove parishioner read access on `certificateUploads/*`; keep admin and staff.
+3. In `user/js/user-my-requests.js`, call the query instead of `getUrl`, and pass its URL to `openWatermarkedViewer`.
+
+## C3. Sign-in: enforce the email code on the server
+
+Frontend: `shared/js/two-factor.js`, `landing/login.js`, `shared/js/auth.js`.
+
+Today the emailed code is checked by the `loginCode` function, but whether a tab "passed" is remembered in the browser (`sessionStorage.sdTwoFa`). Anyone who has the password already has a valid Cognito session and can call the API directly, or set that flag by hand, and skip the code. Choose one:
+
+- **Best:** use Cognito's own MFA (the `multifactor` setting in `amplify/auth/resource.ts`: an authenticator app (TOTP), or email MFA where your Cognito plan supports it) and finish sign-in with `confirmSignIn`. Cognito then withholds the tokens until the code is right. Check the Amplify docs for the exact options in your version.
+- **Smaller change:** have `loginCode` verify stamp a `twoFactorVerifiedAt` claim (Pre Token Generation trigger) and make every Lambda and AppSync rule for staff require it.
+
+Also confirm `loginCode` limits attempts (`TwoFactor.attempts` exists) and sends at most one code per 30 seconds per account; the frontend only adds a matching cooldown button.

@@ -8,9 +8,11 @@
 
 import {
   signIn, signUp, confirmCode, resendCode, startPasswordReset, finishPasswordReset,
-  setNewPassword, signOut, loadUser, homeFor, isSignedIn, friendlyAuthError, PORTAL_ACCESS,
+  setNewPassword, signOut, loadUser, homeFor, isSignedIn, friendlyAuthError, safeNext, PORTAL_ACCESS,
 } from '../shared/js/auth.js';
-import { twoFaPassed, markTwoFaPassed, twoFactorEnabled, sendTwoFactorCode, checkTwoFactorCode } from '../shared/js/two-factor.js';
+import {
+  twoFaPassed, markTwoFaPassed, twoFactorEnabled, twoFactorReady, sendTwoFactorCode, checkTwoFactorCode, cleanCode, startCooldown,
+} from '../shared/js/two-factor.js';
 import { initUiPrefs } from '../shared/js/ui-prefs.js';
 import { portalHandoff } from '../shared/js/motion.js';
 import { notifySignupCode, notifyPasswordReset } from '../shared/js/email-notify.js';
@@ -29,8 +31,9 @@ initUiPrefs();
 const PORTAL_OF = { Sacradigit: 'admin', Sacraitech: 'itech', Sacramedia: 'media', user: 'parishioner' };
 
 function destinationFor(user) {
-  const next = new URLSearchParams(window.location.search).get('next');
-  if (next && next.startsWith('/') && !next.startsWith('//')) {
+  // safeNext() drops anything that could leave this site ("/\evil.com" passes a plain startsWith('/') check).
+  const next = safeNext(new URLSearchParams(window.location.search).get('next'));
+  if (next) {
     const folder = Object.keys(PORTAL_OF).find(f => next.includes(`/${f}/`));
     const portal = folder && PORTAL_OF[folder];
     const allowed = portal && PORTAL_ACCESS[portal];
@@ -42,9 +45,12 @@ function destinationFor(user) {
 /* Extra sign-in protection: when it's on, the password isn't enough — a code is emailed to the account's own address. */
 async function needsEmailCode() {
   if (twoFaPassed()) return false;
+  if (!twoFactorReady()) return false; // the loginCode backend isn't deployed: nothing to ask for
   let on = false;
-  try { on = await twoFactorEnabled(); } catch (err) { console.warn('Extra sign-in protection: check skipped', err); }
-  if (!on) { markTwoFaPassed(); return false; }
+  let answered = false;
+  try { on = await twoFactorEnabled(); answered = true; } catch (err) { console.warn('Extra sign-in protection: check skipped', err); }
+  // Only remember "no code needed" when the service really said so; a failed check is retried on the next page.
+  if (!on) { if (answered) markTwoFaPassed(); return false; }
   return true;
 }
 
@@ -53,6 +59,7 @@ async function askForEmailCode() {
   $('tf-email-label').textContent = hint;
   $('tf-code').value = '';
   show('twofa');
+  startCooldown($('tf-resend'));
   setAlert('We emailed you a sign-in code.', 'ok');
 }
 
@@ -236,8 +243,11 @@ form('confirm').addEventListener('submit', (e) => {
   if (!/^\d{6}$/.test(code)) { setAlert('Please enter the 6-digit code from the email.'); return; }
   busy(e.target, async () => {
     await confirmCode(pendingEmail, code);
-    if (pendingPassword) {
-      const step = await signIn(pendingEmail, pendingPassword);
+    // The typed password is only kept in memory for this one automatic sign-in; don't hold on to it afterwards.
+    const password = pendingPassword;
+    pendingPassword = '';
+    if (password) {
+      const step = await signIn(pendingEmail, password);
       if (step === 'DONE') return finishSignIn();
     }
     show('signin');
@@ -247,12 +257,12 @@ form('confirm').addEventListener('submit', (e) => {
 });
 
 $('cf-resend').addEventListener('click', async () => {
-  try { await resendCode(pendingEmail); notifySignupCode(pendingEmail); setAlert('A new code is on its way.', 'ok'); }
+  try { await resendCode(pendingEmail); notifySignupCode(pendingEmail); setAlert('A new code is on its way.', 'ok'); startCooldown($('cf-resend')); }
   catch (err) { setAlert(friendlyAuthError(err)); }
 });
 
 $('rp-resend').addEventListener('click', async () => {
-  try { await startPasswordReset(pendingEmail); notifyPasswordReset(pendingEmail); setAlert('A new code is on its way.', 'ok'); }
+  try { await startPasswordReset(pendingEmail); notifyPasswordReset(pendingEmail); setAlert('A new code is on its way.', 'ok'); startCooldown($('rp-resend')); }
   catch (err) { setAlert(friendlyAuthError(err)); }
 });
 
@@ -260,10 +270,17 @@ form('forgot').addEventListener('submit', (e) => {
   e.preventDefault();
   const email = $('fp-email').value.trim();
   if (!email) { setAlert('Please enter your email.'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setAlert('Please enter a valid email address.'); return; }
   busy(e.target, async () => {
-    await startPasswordReset(email);
-    notifyPasswordReset(email);
     pendingEmail = email;
+    try {
+      await startPasswordReset(email);
+      notifyPasswordReset(email);
+    } catch (err) {
+      // "No such account" must look the same as success, or this form tells strangers who has an account.
+      // Real problems (too many tries, network) are still shown.
+      if (!['UserNotFoundException', 'InvalidParameterException', 'NotAuthorizedException'].includes(err?.name)) throw err;
+    }
     showResetView(email);
     setAlert('If that email has an account, a code is on its way.', 'ok');
   });
@@ -278,7 +295,19 @@ form('reset').addEventListener('submit', (e) => {
   if (!passwordOk(password)) { setAlert('Password must be at least 8 characters with an uppercase letter, a lowercase letter, a number, and a symbol.'); return; }
   if (password !== password2) { setAlert('The two passwords don’t match.'); return; }
   busy(e.target, async () => {
-    await finishPasswordReset(pendingEmail, code, password);
+    try {
+      await finishPasswordReset(pendingEmail, code, password);
+    } catch (err) {
+      // The code is only checked on this last step, but its box is hidden by now:
+      // send the person back to it instead of leaving them stuck on the password page.
+      if (err?.name === 'CodeMismatchException' || err?.name === 'ExpiredCodeException') {
+        $('rp-step-code').classList.remove('hidden');
+        $('rp-step-password').classList.add('hidden');
+        $('rp-code').value = '';
+        $('rp-code').focus();
+      }
+      throw err;
+    }
     show('signin');
     $('si-email').value = pendingEmail;
     setAlert('Password changed. You can sign in now.', 'ok');
@@ -287,8 +316,8 @@ form('reset').addEventListener('submit', (e) => {
 
 form('twofa').addEventListener('submit', (e) => {
   e.preventDefault();
-  const code = $('tf-code').value.trim();
-  if (code.length !== 6) { setAlert('Please enter the 6-digit code from your email.'); return; }
+  const code = cleanCode($('tf-code').value);
+  if (!code) { setAlert('Please enter the 6-digit code from your email.'); return; }
   busy(e.target, async () => {
     await checkTwoFactorCode('signin', code);
     markTwoFaPassed();
@@ -299,7 +328,10 @@ $('tf-resend').addEventListener('click', async () => {
   try { await askForEmailCode(); setAlert('We sent you a new code.', 'ok'); } catch (err) { setAlert(err.message || friendlyAuthError(err)); }
 });
 $('tf-cancel').addEventListener('click', async () => { await signOut(); show('signin'); });
-$('tf-code').addEventListener('input', () => { $('tf-code').value = $('tf-code').value.replace(/D/g, ''); });
+// Digits only. (This used to be /D/g, which stripped the letter "D" and let every other letter through.)
+$('tf-code').addEventListener('input', () => { $('tf-code').value = $('tf-code').value.replace(/\D/g, ''); });
+// Same for the sign-up and reset codes, so a pasted "123 456" still works.
+['cf-code', 'rp-code'].forEach((id) => $(id).addEventListener('input', () => { $(id).value = $(id).value.replace(/\D/g, ''); }));
 
 form('newpass').addEventListener('submit', (e) => {
   e.preventDefault();

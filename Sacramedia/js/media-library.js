@@ -15,6 +15,7 @@
    ============================================ */
 
 import { client } from '../../shared/js/amplify-init.js';
+import { isArchiving } from '../../shared/js/recycle-bin.js';
 import { uploadData, getUrl, remove, copy } from 'aws-amplify/storage';
 import { showToast, confirmDialog } from '../../Sacradigit/js/admin-ui.js';
 
@@ -312,15 +313,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const item = items.find(x => x.id === deleteId);
     if (!item) return;
-    if (!(await confirmDialog({ title: `Remove "${item.name}" from the library?`, message: 'The file is deleted from storage. This can’t be undone.', confirmLabel: 'Remove', tone: 'danger' }))) return;
+    const archived = isArchiving('CloudFile');
+    if (!(await confirmDialog({
+      title: `Remove "${item.name}" from the library?`,
+      message: archived ? 'It moves to the Recycle Bin and is removed for good after 30 days. The Head Admin or IT team can restore it until then.' : 'The file is deleted from storage. This can’t be undone.',
+      confirmLabel: 'Remove', tone: 'danger',
+    }))) return;
 
     try {
       const { errors } = await client.models.CloudFile.delete({ id: deleteId });
       if (errors?.length) throw new Error(errors[0].message);
-      if (!isExternal(item.url)) {
+      if (!archived && !isExternal(item.url)) {
         remove({ path: item.url }).catch(err => console.warn('S3 object not removed:', err));
       }
-      showToast(`"${item.name}" removed.`);
+      showToast(archived ? `"${item.name}" moved to the Recycle Bin.` : `"${item.name}" removed.`);
     } catch (err) {
       console.error('Failed to remove media item:', err);
       showToast("Couldn't remove that item.", true);

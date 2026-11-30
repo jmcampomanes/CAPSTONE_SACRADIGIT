@@ -27,13 +27,15 @@ export const referenceOk = (ref) => String(ref || '').replace(/[\s-]/g, '').leng
  * Draws the box in `el`.
  * onConfirm({ method, referenceNumber }) may throw: the message is shown and the box stays.
  */
-export function mountPaymentBox(el, { amount, title = 'Pay Now', confirmLabel = 'I Have Paid', onConfirm }) {
+export function mountPaymentBox(el, { amount, title = 'Pay Now', confirmLabel = 'I Have Paid', method: startWith = QR_METHODS[0], onConfirm }) {
+  // `method` is the one the person already picked on an earlier step, so the box doesn't silently reset it to GCash.
+  const first = QR_METHODS.includes(startWith) ? startWith : QR_METHODS[0];
   el.innerHTML = `
     <div class="pay-box">
       <p class="pay-title">${esc(title)}</p>
       <p class="pay-amount">${esc(peso(amount))}</p>
       <label class="form-label" for="pay-method">Pay with</label>
-      <select id="pay-method" class="form-input">${QR_METHODS.map(m => `<option>${m}</option>`).join('')}</select>
+      <select id="pay-method" class="form-input">${QR_METHODS.map(m => `<option${m === first ? ' selected' : ''}>${m}</option>`).join('')}</select>
       <figure class="pay-qr" id="pay-qr"></figure>
       <p class="pay-hint">Scan the QR in your app and pay the exact amount. Then type the transaction number from your receipt.</p>
       <label class="form-label" for="pay-ref">Transaction number <span class="text-red-500">*</span></label>

@@ -20,13 +20,13 @@ import { paymentsReady, submitPayment, donationFieldsReady, isCounted } from '..
 import { hasDonationMutation, submitDonation } from '../../shared/js/secure-actions.js';
 import { currentUserName } from '../../shared/js/auth.js';
 import { trackingId } from '../../shared/js/tracking-id.js';
+import { localISO, monthPrefix as currentMonthPrefix } from '../../shared/js/local-date.js';
 
 document.addEventListener('DOMContentLoaded', () => {
 
   mountFaithfulGivers(document.getElementById('fj-faithful-givers'));
 
   const DONOR_NAME = currentUserName(); // the signed-in parishioner (auth.js)
-  const monthPrefix = new Date().toISOString().slice(0, 7);
 
   const fundDefs = [
     { id: 'sunday', name: 'Sunday Collection', desc: 'General parish fund for operations, utilities, and ministry.',
@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const goalsSection = document.getElementById('goals-section');
   const goalGrid      = document.getElementById('goal-grid');
 
-  function formatPeso(n) { return '₱' + (n || 0).toLocaleString('en-US'); }
+  function formatPeso(n) { return '₱' + (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
   function formatShortDate(input) {
     if (!input) return '';
     const d = new Date(input);
@@ -189,7 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderStats() {
     const total   = myDonations.reduce((s, d) => s + (d.amount || 0), 0);
-    const monthly = myDonations.filter(d => (d.date || '').startsWith(monthPrefix)).reduce((s, d) => s + (d.amount || 0), 0);
+    const monthly = myDonations.filter(d => (d.date || '').startsWith(currentMonthPrefix())).reduce((s, d) => s + (d.amount || 0), 0);
     document.getElementById('stat-total').textContent = formatPeso(total);
     document.getElementById('stat-month').textContent = formatPeso(monthly);
     document.getElementById('stat-month-sub').textContent = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -355,12 +355,23 @@ document.addEventListener('DOMContentLoaded', () => {
     window.showToast('Tap the fund you would like to give to.', true);
     return false;
   }
+  // parseInt("50.75") quietly became 50 and "1e3" became 1, so what was saved differed from what was typed.
+  // Read the whole value, keep centavos, and refuse anything that isn't a sensible peso amount.
+  const MAX_OFFERING = 1000000;
+  function readAmount() {
+    const raw = String(amountInput.value || '').trim();
+    if (!/^\d+(\.\d{1,2})?$/.test(raw)) return 0;
+    const n = Number(raw);
+    return n >= 1 && n <= MAX_OFFERING ? n : 0;
+  }
   function finishStep2() {
-    const amount = parseInt(amountInput.value, 10);
+    const amount = readAmount();
     if (amount > 0) return true;
     amountInput.classList.add('border-red-400');
     amountInput.addEventListener('input', () => amountInput.classList.remove('border-red-400'), { once: true });
-    window.showToast('Tap an amount, or type how much you would like to give.', true);
+    window.showToast(Number(amountInput.value) > MAX_OFFERING
+      ? `For gifts above ${formatPeso(MAX_OFFERING)}, please visit or call the parish office.`
+      : 'Tap an amount, or type how much you would like to give (at least ₱1, whole pesos or with centavos).', true);
     amountInput.focus({ preventScroll: true });
     return false;
   }
@@ -375,7 +386,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ${row('Fund', `${escapeHtml(fund?.name || '')} <button type="button" class="mi-link donate-inline-change" data-goto="1">Change</button>`)}
           ${row('Paying by', escapeHtml(methodLabel(selectedMethod)))}
           ${row('Name shown', anonymousCheck.checked ? 'Anonymous' : escapeHtml(DONOR_NAME))}
-          ${row('Amount', formatPeso(parseInt(amountInput.value, 10) || 0), 'mi-review-total')}
+          ${row('Amount', formatPeso(readAmount()), 'mi-review-total')}
         </dl>
       </div>`;
   }
@@ -557,7 +568,7 @@ document.addEventListener('DOMContentLoaded', () => {
   submitBtn.addEventListener('click', async () => {
     if (!finishStep1()) { go(1); return; }
     if (!finishStep2()) { go(2); return; }
-    const amount = parseInt(amountInput.value, 10);
+    const amount = readAmount();
     const fund = givingOptions().find(f => f.id === selectedFundId);
     if (!fund) return;
 
@@ -568,15 +579,15 @@ document.addEventListener('DOMContentLoaded', () => {
     submitBtn.setAttribute('aria-busy', 'true');
     submitBtn.textContent = 'Saving your offering…';
 
-    const date = new Date().toLocaleDateString('en-CA');
-    const save = async (referenceNumber) => {
+    const date = localISO();
+    const save = async (referenceNumber, method = selectedMethod) => {
       if (hasDonationMutation()) {
-        return submitDonation({ amount, method: selectedMethod, purpose: fund.name, date, anonymous: anonymousCheck.checked, referenceNumber });
+        return submitDonation({ amount, method, purpose: fund.name, date, anonymous: anonymousCheck.checked, referenceNumber });
       }
       const result = await client.models.Donation.create({
         donor: DONOR_NAME,
         amount,
-        method: selectedMethod,
+        method,
         purpose: fund.name,
         date,
         anonymous: anonymousCheck.checked,
@@ -584,7 +595,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       if (result.errors) throw new Error(result.errors.map(e => e.message).join('; '));
       if (paymentsReady()) { // bank and cash gifts have no number yet, but staff still confirm them
-        await submitPayment({ requestType: 'Donation', requestId: result.data.id, payerName: DONOR_NAME, amount, method: selectedMethod, referenceNumber });
+        await submitPayment({ requestType: 'Donation', requestId: result.data.id, payerName: DONOR_NAME, amount, method, referenceNumber });
       }
       return result;
     };
@@ -597,9 +608,9 @@ document.addEventListener('DOMContentLoaded', () => {
       submitBtn.removeAttribute('aria-busy');
       submitBtn.textContent = submitLabel;
       mountPaymentBox(nextPanel, {
-        amount, title: `Your offering to ${fund.name}`,
-        onConfirm: async ({ referenceNumber }) => {
-          await save(referenceNumber);
+        amount, title: `Your offering to ${fund.name}`, method: selectedMethod,
+        onConfirm: async ({ method, referenceNumber }) => {
+          await save(referenceNumber, method);
           nextPanel.innerHTML = `<div class="pay-box"><p class="pay-title">Thank you!</p><p class="pay-hint">The parish office will check your payment, usually ${escapeHtml(CONFIRM_WITHIN)}. Your receipt appears in your history once it’s confirmed.</p></div>`;
         },
       });

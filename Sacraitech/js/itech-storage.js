@@ -12,6 +12,7 @@
    ============================================ */
 
 import { client } from '../../shared/js/amplify-init.js';
+import { isArchiving } from '../../shared/js/recycle-bin.js';
 import { list, getUrl, remove } from 'aws-amplify/storage';
 import { escapeHtml, formatBytes, formatDateTime, showToast, logItAction, folderName, isExternalUrl as isExternal, userFiles, listAll, confirmPermanentDelete } from './itech-shell.js';
 
@@ -119,13 +120,15 @@ $('file-tbody').addEventListener('click', async (e) => {
   const f = files.find(x => x.id === delId);
   if (!f || !(await confirmPermanentDelete(f))) return;
   try {
-    if (!isExternal(f.url)) {
-      await remove({ path: f.url }).catch(err => console.warn('S3 object not removed (may already be gone):', err));
-    }
+    // In the Recycle Bin the stored file is kept for 30 days; recycle-bin.js removes it when the item is purged.
+    const archived = isArchiving('CloudFile');
     const { errors } = await client.models.CloudFile.delete({ id: delId });
     if (errors?.length) throw new Error(errors[0].message);
+    if (!archived && !isExternal(f.url)) {
+      await remove({ path: f.url }).catch(err => console.warn('S3 object not removed (may already be gone):', err));
+    }
     logItAction('Delete File', `${f.name} (${folderName(f.folder)}, ${formatBytes(f.bytes)})`);
-    showToast(`“${f.name}” deleted.`);
+    showToast(archived ? `“${f.name}” moved to the Recycle Bin.` : `“${f.name}” deleted.`);
   } catch (err) {
     console.error('Failed to delete file:', err);
     showToast(err.message || 'Couldn’t delete the file.', true);

@@ -12,6 +12,8 @@ import { currentUserName } from '../../shared/js/auth.js';
 import { logActivity } from '../../shared/js/activity-log.js';
 import { showToast } from './admin-ui.js';
 import { trackingId } from '../../shared/js/tracking-id.js';
+import { localISO, monthPrefix as thisMonthPrefix } from '../../shared/js/local-date.js';
+import { binNote, isArchiving } from '../../shared/js/recycle-bin.js';
 
 document.addEventListener('DOMContentLoaded', () => {
 
@@ -57,8 +59,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (msg) msg.remove();
   }
 
+  // Whole pesos stay "₱1,250"; a gift with centavos keeps them ("₱1,250.50") instead of showing odd digits.
   function formatPeso(amount) {
-    return '₱' + (amount || 0).toLocaleString('en-US');
+    return '₱' + (Number(amount) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
   }
 
   function formatShortDate(iso) {
@@ -387,6 +390,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!g) return;
     goalDeleteTargetId = id;
     goalDeleteTargetName.textContent = g.name;
+    document.getElementById('goal-delete-note').textContent = binNote('DonationGoal');
     openModal(goalDeleteModal);
   }
 
@@ -398,7 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const result = await client.models.DonationGoal.delete({ id: goalDeleteTargetId });
       if (result.errors) throw new Error(result.errors.map(e => e.message).join('; '));
       closeModal(goalDeleteModal);
-      showToast(`"${g ? g.name : 'Goal'}" removed.`);
+      showToast(`"${g ? g.name : 'Goal'}" ${isArchiving('DonationGoal') ? 'moved to the Recycle Bin' : 'removed'}.`);
       goalDeleteTargetId = null;
     } catch (err) {
       console.error('Failed to delete fundraising goal:', err);
@@ -407,16 +411,18 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   function renderStats() {
+    // Dates are 'YYYY-MM-DD' text, so compare them as text on the parish's own calendar.
+    // (The old UTC maths put early-morning gifts in yesterday, and the 1st of the month in last month.)
     const today = new Date();
-    const weekStart = new Date(today);
-    weekStart.setDate(weekStart.getDate() - 6);
+    const weekStartIso = localISO(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6));
+    const todayIso = localISO(today);
 
     const thisWeekDonations = donations.filter(d => {
-      const dt = new Date(d.date);
-      return dt >= weekStart && dt <= today;
+      const day = (d.date || '').slice(0, 10);
+      return day >= weekStartIso && day <= todayIso;
     });
 
-    const monthPrefix = today.toISOString().slice(0, 7);
+    const monthPrefix = thisMonthPrefix(today);
     const thisMonthDonations = donations.filter(d => (d.date || '').startsWith(monthPrefix));
 
     const weekTotal  = thisWeekDonations.reduce((sum, d) => sum + (d.amount || 0), 0);
@@ -434,7 +440,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderTable() {
-    const sorted = donations.slice().sort((a, b) => new Date(b.date) - new Date(a.date));
+    const sorted = donations.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const filtered = sorted.filter(matchesFilters);
 
     donationsCount.textContent = `${filtered.length} donation${filtered.length === 1 ? '' : 's'}`;
@@ -514,14 +520,14 @@ document.addEventListener('DOMContentLoaded', () => {
   /* --- Export CSV --- */
   document.getElementById('btn-export').addEventListener('click', () => {
     const headers = ['Donor', 'Amount (PHP)', 'Payment Method', 'Fund / Purpose', 'Date'];
-    const rows = donations.slice().sort((a, b) => new Date(b.date) - new Date(a.date))
-      .map(d => [csvEscape(d.donor), d.amount, csvEscape(d.method), csvEscape(d.purpose), d.date]);
+    const rows = donations.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+      .map(d => [csvEscape(d.donor), d.amount, csvEscape(d.method), csvEscape(d.purpose), csvEscape(d.date)]);
     const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `sacradigit-donations-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `sacradigit-donations-report-${localISO()}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -529,9 +535,12 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast(`Report exported — ${donations.length} donations included.`);
   });
 
+  // Donor names and funds are typed by parishioners. A cell that starts with = + - @ runs as a
+  // formula when the file is opened in Excel or Sheets, so those get a leading apostrophe (CSV injection).
   function csvEscape(value) {
-    const str = String(value ?? '');
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) return `"${str.replace(/"/g, '""')}"`;
+    let str = String(value ?? '');
+    if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+    if (/[",\r\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
     return str;
   }
 
@@ -547,7 +556,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      const iso = d.toISOString().slice(0, 10);
+      const iso = localISO(d);
       const total = donations.filter(don => (don.date || '').startsWith(iso)).reduce((sum, don) => sum + (don.amount || 0), 0);
       days.push({
         label: d.toLocaleDateString('en-US', { weekday: 'short' }),

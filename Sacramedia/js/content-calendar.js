@@ -8,6 +8,7 @@
    ============================================ */
 
 import { client } from '../../shared/js/amplify-init.js';
+import { binNote, isArchiving } from '../../shared/js/recycle-bin.js';
 import { importLocalEntries } from './media-local-import.js';
 import { showToast, confirmDialog } from '../../Sacradigit/js/admin-ui.js';
 
@@ -199,7 +200,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (deleteId) {
       const entry = entries.find(x => x.id === deleteId);
       if (!entry) return;
-      if (!(await confirmDialog({ title: `Remove "${entry.title}" from the calendar?`, message: 'It won’t be posted. This can’t be undone.', confirmLabel: 'Remove', tone: 'danger' }))) return;
+      if (!(await confirmDialog({ title: `Remove "${entry.title}" from the calendar?`, message: `It won’t be posted. ${binNote('ContentCalendarEntry')}`, confirmLabel: 'Remove', tone: 'danger' }))) return;
       try {
         const { errors } = await model.delete({ id: deleteId });
         if (errors) throw new Error(errors.map(er => er.message).join('; '));

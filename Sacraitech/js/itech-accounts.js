@@ -94,6 +94,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('acct-search').addEventListener('input', render);
 
+  // Never leave the parish without a Head Admin: they alone can change schedules, fees and publish announcements.
+  const isLastAdmin = (u) => roleOf(u) === 'admin' && u.enabled !== false
+    && accounts.filter(a => roleOf(a) === 'admin' && a.enabled !== false).length <= 1;
+  const lastAdminMsg = (u) => `${u.email} is the only active Head Admin. Make someone else Head Admin first, then try again.`;
+
   async function changeRole(u) {
     const before = roleOf(u);
     const role = await openDialog({
@@ -106,6 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
       confirmLabel: 'Next',
     });
     if (!role || role === before) return;
+    if (role !== 'admin' && isLastAdmin(u)) { showToast(lastAdminMsg(u), true); return; }
     const sure = await confirmDialog({
       title: ELEVATED.has(role) ? `Give ${u.email} ${ROLES[role].label} access?` : `Change ${u.email} to ${ROLES[role].label}?`,
       message: `${ROLES[role].label}: ${ROLE_ACCESS[role]}`,
@@ -134,6 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!btn) return;
     const u = accounts.find(a => a.username === btn.dataset.toggleEnabled);
     const enable = u.enabled === false;
+    if (!enable && isLastAdmin(u)) { showToast(lastAdminMsg(u), true); return; }
     const sure = await confirmDialog(enable
       ? { title: `Let ${u.email} sign in again?`, message: `They’ll get ${ROLES[roleOf(u)].label} access back.`, confirmLabel: 'Enable account' }
       : { title: `Disable ${u.email}?`, message: 'They won’t be able to sign in until the account is enabled again. Nothing they made is deleted.', confirmLabel: 'Disable account', tone: 'danger' });

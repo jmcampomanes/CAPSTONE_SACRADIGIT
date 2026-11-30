@@ -11,6 +11,8 @@ import { getUrl } from 'aws-amplify/storage';
 import { formatFullName, isNameEmpty } from '../../shared/js/name-utils.js';
 import { createPager } from './pager.js';
 import { trackingId } from '../../shared/js/tracking-id.js';
+import { currentUserName } from '../../shared/js/auth.js';
+import { isSystemGeneratedCertificate, openWatermarkedViewer } from '../../shared/js/cert-watermark.js';
 
 document.addEventListener('DOMContentLoaded', () => {
 
@@ -164,9 +166,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const cached = certUrlCache.get(r.linkedRecordId);
-      let url;
+      let url, path;
       if (cached && cached.expiresAt > Date.now()) {
-        url = cached.url;
+        ({ url, path } = cached);
       } else {
         const recordResult = await client.models.ParishRecord.get({ id: r.linkedRecordId });
         if (recordResult.errors) throw new Error(recordResult.errors.map(e => e.message).join('; '));
@@ -175,9 +177,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const { url: resolvedUrl } = await getUrl({ path: record.fileURL, options: { expiresIn: 3600 } });
         url = resolvedUrl.toString();
-        certUrlCache.set(r.linkedRecordId, { url, expiresAt: Date.now() + 55 * 60 * 1000 });
+        path = record.fileURL;
+        certUrlCache.set(r.linkedRecordId, { url, path, expiresAt: Date.now() + 55 * 60 * 1000 });
       }
-      window.open(url, '_blank');
+      if (isSystemGeneratedCertificate(path)) {
+        // The parishioner only ever sees the "SYSTEM GENERATED" copy (shared/js/cert-watermark.js).
+        await openWatermarkedViewer({ url, title: r.certificateType, viewer: currentUserName(), ref: trackingId('certificate', r.id) });
+      } else {
+        const tab = window.open(url, '_blank');
+        if (tab) tab.opener = null;
+        else window.location.href = url; // pop-ups blocked: open it in this tab instead
+      }
     } catch (err) {
       console.error('Failed to open the official certificate:', err);
       window.showToast(err.message || "Couldn't open the certificate.", true);
