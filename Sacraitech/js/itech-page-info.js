@@ -17,6 +17,10 @@ const PAGE_INFO = {
     title: 'What’s on this page?',
     text: 'The parish’s file storage: its folders and the latest uploads, including the media team’s library.',
   },
+  'itech-recycle-bin.html': {
+    title: 'What’s on this page?',
+    text: 'Everything staff deleted in the last 30 days. Restore an item to put it back; after 30 days it is removed for good.',
+  },
   'itech-logs.html': {
     title: 'What’s on this page?',
     text: 'Who did what in the portals, and when. Search or filter by action and date, and export the list as a CSV file.',
