@@ -13,6 +13,7 @@
    ============================================ */
 
 import { client } from './amplify-init.js';
+import outputs from '../../amplify_outputs.json';
 
 const has = (name) => !!client.mutations?.[name];
 
@@ -48,7 +49,11 @@ export async function submitServicePayment({ request, amount, method, referenceN
 }
 
 export const hasDonationMutation = () => has('submitDonation');
-export const submitDonation = (input) => call('submitDonation', input);
+/** True once the deployed backend knows Donation.goalId (it ships together with submitDonation's goalId argument). */
+export const donationHasGoalId = () => !!outputs?.data?.model_introspection?.models?.Donation?.fields?.goalId;
+
+/** goalId is sent only when the backend has it, so an older backend never sees an unknown argument. */
+export const submitDonation = ({ goalId, ...input }) => call('submitDonation', donationHasGoalId() && goalId ? { ...input, goalId } : input);
 
 export const hasIntentionMutation = () => has('submitMassIntentions');
 export const submitMassIntentions = (records, { method, referenceNumber, amount }) => call('submitMassIntentions', {

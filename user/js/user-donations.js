@@ -290,7 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // so a goal ("New Church Bell") is just another purpose a donor can pick
   // — giving to it works exactly like giving to a fund.
   function givingOptions() {
-    return [...fundDefs, ...goals.map(g => ({ id: 'goal-' + g.id, name: g.name }))];
+    return [...fundDefs, ...goals.map(g => ({ id: 'goal-' + g.id, name: g.name, goalId: g.id }))];
   }
 
   function populateFundSelector(preSelectId = null) {
@@ -571,7 +571,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const date = new Date().toLocaleDateString('en-CA');
     const save = async (referenceNumber) => {
       if (hasDonationMutation()) {
-        return submitDonation({ amount, method: selectedMethod, purpose: fund.name, date, anonymous: anonymousCheck.checked, referenceNumber });
+        return submitDonation({ amount, method: selectedMethod, purpose: fund.name, goalId: fund.goalId, date, anonymous: anonymousCheck.checked, referenceNumber });
       }
       const result = await client.models.Donation.create({
         donor: DONOR_NAME,

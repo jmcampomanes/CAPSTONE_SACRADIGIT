@@ -167,6 +167,16 @@ document.addEventListener('DOMContentLoaded', () => {
       let url;
       if (cached && cached.expiresAt > Date.now()) {
         url = cached.url;
+      } else if (client.queries?.viewCertificate) {
+        // The server makes the watermarked copy and hands back a short-lived link
+        // (the clean file is never readable from the browser). The link lasts 5 minutes.
+        const res = await client.queries.viewCertificate({ requestId: r.id });
+        if (res.errors?.length) throw new Error(res.errors.map(e => e.message).join('; '));
+        const out = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+        if (!out?.success) throw new Error(out?.error || "Couldn't open the certificate.");
+        if (!out.data?.url) throw new Error("Couldn't open the certificate.");
+        url = out.data.url;
+        certUrlCache.set(r.linkedRecordId, { url, expiresAt: Date.now() + 4 * 60 * 1000 });
       } else {
         const recordResult = await client.models.ParishRecord.get({ id: r.linkedRecordId });
         if (recordResult.errors) throw new Error(recordResult.errors.map(e => e.message).join('; '));

@@ -15,6 +15,7 @@
    ============================================ */
 
 import { client } from '../../shared/js/amplify-init.js';
+import { binReady } from '../../shared/js/recycle-bin.js';
 import { uploadData, getUrl, remove, copy } from 'aws-amplify/storage';
 import { showToast, confirmDialog } from '../../Sacradigit/js/admin-ui.js';
 
@@ -317,7 +318,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const { errors } = await client.models.CloudFile.delete({ id: deleteId });
       if (errors?.length) throw new Error(errors[0].message);
-      if (!isExternal(item.url)) {
+      if (!isExternal(item.url) && !binReady) { // with the Recycle Bin the file stays 30 days; the backend removes it
         remove({ path: item.url }).catch(err => console.warn('S3 object not removed:', err));
       }
       showToast(`"${item.name}" removed.`);

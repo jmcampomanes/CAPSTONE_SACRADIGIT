@@ -97,7 +97,9 @@ export async function loadDonationTotals() {
     const res = await client.queries.donationTotals();
     const err = errorsOf(res); if (err) throw err;
     const rows = parseJson(res.data) || [];
-    return Object.fromEntries(rows.map(r => [r.purpose, r.total || 0]));
+    const totals = {};
+    rows.forEach(r => { totals[r.purpose] = (totals[r.purpose] || 0) + (r.total || 0); }); // goal rows (goalId) and older name rows add up
+    return totals;
   }
   const { data } = await client.models.Donation.list({ limit: 1000 });
   const totals = {};

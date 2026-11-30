@@ -14,6 +14,7 @@
    ============================================ */
 
 import { client } from '../../shared/js/amplify-init.js';
+import { binReady } from '../../shared/js/recycle-bin.js';
 import { uploadData, getUrl, remove } from 'aws-amplify/storage';
 import {
   STORAGE_FOLDERS, folderName, isExternalUrl, userFiles,
@@ -139,7 +140,8 @@ $('folder-files').addEventListener('click', async (e) => {
   const f = files.find(x => x.id === delId);
   if (!f || !(await confirmPermanentDelete(f))) return;
   try {
-    if (!isExternalUrl(f.url)) await remove({ path: f.url }).catch(err => console.warn('S3 object not removed (may already be gone):', err));
+    // The S3 file stays for 30 days (Recycle Bin); the backend removes it with the bin entry.
+    if (!isExternalUrl(f.url) && !binReady) await remove({ path: f.url }).catch(err => console.warn('S3 object not removed (may already be gone):', err));
     const { errors } = await client.models.CloudFile.delete({ id: delId });
     if (errors?.length) throw new Error(errors[0].message);
     logItAction('Delete File', `${f.name} (${folderName(f.folder)}, ${formatBytes(f.bytes)})`);
