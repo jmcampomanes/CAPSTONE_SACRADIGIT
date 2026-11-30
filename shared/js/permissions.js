@@ -43,6 +43,7 @@ export const MATRIX = {
   reports:       { label: 'Reports and Statistics',    admin: ALL, staff: ['view', 'export'], itech: NONE, media: NONE, server: NONE, parishioner: NONE },
   parishRules:   { label: 'Parish Rules and Fees',     admin: ALL, staff: VIEW, itech: VIEW, media: NONE, server: NONE, parishioner: NONE },
   logs:          { label: 'Activity Logs',             admin: ['view', 'export'], staff: NONE, itech: ['view', 'export'], media: NONE, server: NONE, parishioner: NONE },
+  recycleBin:    { label: 'Recycle Bin',               admin: ['view', 'edit'], staff: ['view', 'edit'], itech: NONE, media: NONE, server: NONE, parishioner: NONE }, // itech has its own page
   roles:         { label: 'Accounts and Roles',        admin: VIEW, staff: NONE, itech: ALL, media: NONE, server: NONE, parishioner: NONE },
   system:        { label: 'Backups and Cloud Storage', admin: NONE, staff: NONE, itech: ALL, media: NONE, server: NONE, parishioner: NONE },
 };
@@ -54,6 +55,7 @@ export const PAGE_MODULES = {
   'statistics.html': 'reports',
   'families.html': 'records',
   'audit-log.html': 'logs',
+  'recycle-bin.html': 'recycleBin',
   'roles-access.html': 'roles',
 };
 

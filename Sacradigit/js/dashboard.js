@@ -30,6 +30,7 @@ const ADMIN_TOOLS = [
   ['families.html', 'Families', 'families', 'records'],
   ['statistics.html', 'Statistics', 'statistics', 'reports'],
   ['audit-log.html', 'Audit Log', 'audit-log', 'logs'],
+  ['recycle-bin.html', 'Recycle Bin', 'recycle-bin', 'recycleBin'],
   ['parish-rules.html', 'Parish Rules & Fees', 'parish-rules', 'parishRules'],
   ['roles-access.html', 'Roles & Access', 'roles-access', 'roles'],
 ];
