@@ -165,6 +165,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Opening…'; }
 
     try {
+      if (client.queries?.viewCertificate) {
+        // The server makes the "SYSTEM GENERATED" copy and hands back a 5-minute link, so the
+        // clean file is never readable from the browser. Hand-uploaded scans come back as they are.
+        const res = await client.queries.viewCertificate({ requestId: r.id });
+        if (res.errors?.length) throw new Error(res.errors.map(e => e.message).join('; '));
+        const out = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+        if (!out?.success) throw new Error(out?.error || "Couldn't open the certificate.");
+        if (!out.data?.url) throw new Error("Couldn't open the certificate.");
+        const tab = window.open(out.data.url, '_blank');
+        if (tab) tab.opener = null;
+        else window.location.href = out.data.url; // pop-ups blocked: open it in this tab instead
+        return;
+      }
       const cached = certUrlCache.get(r.linkedRecordId);
       let url, path;
       if (cached && cached.expiresAt > Date.now()) {
