@@ -16,7 +16,7 @@ import { withAmount, qrPhField } from '../../shared/js/qrph.js';
 import QRCode from 'qrcode';
 import { downloadDonationReceipt } from '../../shared/js/donation-receipt.js';
 import { mountPaymentBox } from '../../shared/js/payment-box.js';
-import { paymentsReady, submitPayment, donationFieldsReady, isCounted } from '../../shared/js/payments.js';
+import { paymentsReady, submitPayment, donationFieldsReady, donationGoalIdReady, isCounted } from '../../shared/js/payments.js';
 import { hasDonationMutation, submitDonation } from '../../shared/js/secure-actions.js';
 import { currentUserName } from '../../shared/js/auth.js';
 import { trackingId } from '../../shared/js/tracking-id.js';
@@ -91,6 +91,11 @@ document.addEventListener('DOMContentLoaded', () => {
   function fundTotal(fundName) {
     return fundTotals[fundName] || 0;
   }
+  // A goal's total: by id when the backend links gifts to goals (survives a rename), else by name.
+  // The larger of the two, because gifts made before the link existed are only counted by name.
+  function goalTotal(g) {
+    return Math.max(fundTotals[`goal:${g.id}`] || 0, fundTotal(g.name));
+  }
 
 
   /* ------------------------------------------
@@ -135,7 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
     goalsSection.classList.remove('hidden');
 
     goalGrid.innerHTML = goals.map(g => {
-      const raised  = fundTotal(g.name);
+      const raised  = goalTotal(g);
       const target  = g.targetAmount || 0;
       const percent = target > 0 ? Math.min(100, Math.round((raised / target) * 100)) : 0;
       const reached = target > 0 && raised >= target;
@@ -290,7 +295,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // so a goal ("New Church Bell") is just another purpose a donor can pick
   // — giving to it works exactly like giving to a fund.
   function givingOptions() {
-    return [...fundDefs, ...goals.map(g => ({ id: 'goal-' + g.id, name: g.name }))];
+    return [...fundDefs, ...goals.map(g => ({ id: 'goal-' + g.id, goalId: g.id, name: g.name }))];
   }
 
   function populateFundSelector(preSelectId = null) {
@@ -582,13 +587,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const date = localISO();
     const save = async (referenceNumber, method = selectedMethod) => {
       if (hasDonationMutation()) {
-        return submitDonation({ amount, method, purpose: fund.name, date, anonymous: anonymousCheck.checked, referenceNumber });
+        return submitDonation({ amount, method, purpose: fund.name, date, anonymous: anonymousCheck.checked, referenceNumber, ...(fund.goalId && donationGoalIdReady() ? { goalId: fund.goalId } : {}) });
       }
       const result = await client.models.Donation.create({
         donor: DONOR_NAME,
         amount,
         method,
         purpose: fund.name,
+        ...(fund.goalId && donationGoalIdReady() ? { goalId: fund.goalId } : {}),
         date,
         anonymous: anonymousCheck.checked,
         ...(donationFieldsReady() ? { status: 'submitted', referenceNumber } : {}),

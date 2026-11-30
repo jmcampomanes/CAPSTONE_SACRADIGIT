@@ -32,6 +32,8 @@ const fieldsOf = (model) => outputs.data?.model_introspection?.models?.[model]?.
     Sending a field the model lacks fails the whole save. */
 export const donationFieldsReady = () => !!fieldsOf('Donation').status;
 export const goalFieldsReady = () => !!fieldsOf('DonationGoal').closedReason;
+/** Donation.goalId (BACKEND_PROMPT_RECYCLE_BIN_AND_SECURITY.md, part 4): a gift to a goal is linked by id, so renaming the goal keeps its total. */
+export const donationGoalIdReady = () => !!fieldsOf('Donation').goalId;
 
 /** Older donations have no status and count as received. */
 export const isCounted = (donation) => !donation.status || donation.status === 'verified';

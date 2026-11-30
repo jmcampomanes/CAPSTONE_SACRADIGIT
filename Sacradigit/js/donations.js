@@ -148,8 +148,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function goalRaised(goalName) {
-    return donations.filter(d => d.purpose === goalName).reduce((sum, d) => sum + (d.amount || 0), 0);
+  // Gifts linked to the goal by id count even after a rename; older gifts (no goalId) are matched by name.
+  function goalRaised(goal) {
+    return donations
+      .filter(d => (d.goalId ? d.goalId === goal.id : d.purpose === goal.name))
+      .reduce((sum, d) => sum + (d.amount || 0), 0);
   }
 
   function formatShortDeadline(iso) {
@@ -172,7 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const sorted = goals.slice().sort((a, b) => (a.active === b.active) ? 0 : (a.active ? -1 : 1));
 
     goalsGrid.innerHTML = sorted.map(g => {
-      const raised  = goalRaised(g.name);
+      const raised  = goalRaised(g);
       const target  = g.targetAmount || 0;
       const percent = target > 0 ? Math.min(100, Math.round((raised / target) * 100)) : 0;
       const reached = target > 0 && raised >= target;

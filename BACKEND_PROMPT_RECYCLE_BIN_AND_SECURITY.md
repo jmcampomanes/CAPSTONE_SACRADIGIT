@@ -115,7 +115,8 @@ Goal progress is matched by the goal's NAME, so renaming a goal resets its total
 
 - `Donation`: add `goalId: a.string()` (optional).
 - `submitDonation`: accept an optional `goalId`. When present, load that `DonationGoal`, refuse if it is missing or `active: false`, set `purpose` to the goal's current `name` (ignore the `purpose` sent by the browser), and store `goalId` on the `Donation`.
-- `donationTotals` (the query that returns parish-wide totals): also return totals keyed by `goalId` (`{ byGoalId: { "<id>": <total> } }`) next to the existing by-name totals, counting only verified donations as today.
+- `donationTotals`: keep returning an ARRAY of rows `{ purpose, total }` exactly as today (the frontend reads it as an array), and add one optional field to each row, `goalId`. Group by `goalId` when a donation has one, otherwise by `purpose`; a goal's row carries both its `purpose` (the goal's current name) and its `goalId`. Count only verified donations (or rows with no status), as today. Do NOT change the shape to an object.
+- `submitDonation` must declare `goalId: a.string()` as an optional argument, in the same deploy that adds `Donation.goalId`. The frontend sends `goalId` only when `Donation.goalId` appears in `amplify_outputs.json`, so the two must ship together.
 - Backfill: write a one-off script (do not run it) that sets `goalId` on existing donations whose `purpose` equals exactly one goal's `name`.
 
 ---

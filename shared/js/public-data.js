@@ -91,17 +91,28 @@ export async function loadFaithfulGivers() {
 
 /* ---------- fund totals ---------- */
 
-/** { [purpose]: total amount } for the fund and goal progress bars (no names). */
+/**
+ * { [purpose]: total amount } for the fund and goal progress bars (no names).
+ * Gifts linked to a goal by id are also counted under `goal:<id>`, so a renamed goal keeps its total.
+ */
 export async function loadDonationTotals() {
   if (hasQuery('donationTotals')) {
     const res = await client.queries.donationTotals();
     const err = errorsOf(res); if (err) throw err;
     const rows = parseJson(res.data) || [];
-    return Object.fromEntries(rows.map(r => [r.purpose, r.total || 0]));
+    const totals = {};
+    rows.forEach((r) => {
+      if (r.purpose) totals[r.purpose] = (totals[r.purpose] || 0) + (r.total || 0);
+      if (r.goalId) totals[`goal:${r.goalId}`] = (totals[`goal:${r.goalId}`] || 0) + (r.total || 0);
+    });
+    return totals;
   }
   const { data } = await client.models.Donation.list({ limit: 1000 });
   const totals = {};
-  (data || []).filter(isCounted).forEach(d => { totals[d.purpose] = (totals[d.purpose] || 0) + (d.amount || 0); });
+  (data || []).filter(isCounted).forEach(d => {
+    totals[d.purpose] = (totals[d.purpose] || 0) + (d.amount || 0);
+    if (d.goalId) totals[`goal:${d.goalId}`] = (totals[`goal:${d.goalId}`] || 0) + (d.amount || 0);
+  });
   return totals;
 }
 
