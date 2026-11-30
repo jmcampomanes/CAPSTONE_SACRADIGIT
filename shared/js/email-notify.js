@@ -28,6 +28,7 @@
    ============================================ */
 
 import { client } from './amplify-init.js';
+import { clearTwoFa } from './two-factor.js';
 
 async function send(kind, payload, { guest = false } = {}) {
   if (!payload.to) return 'no-email';
@@ -36,7 +37,12 @@ async function send(kind, payload, { guest = false } = {}) {
     const { data, errors } = await client.mutations.notifyParishioner(input, guest ? { authMode: 'apiKey' } : undefined);
     if (errors?.length) { console.warn(`Email notifier: ${kind} failed`, errors); return 'failed'; }
     const result = typeof data === 'string' ? JSON.parse(data) : data;
-    if (!result?.success) { console.warn(`Email notifier: ${kind} failed`, result?.error); return 'failed'; }
+    if (!result?.success) {
+      console.warn(`Email notifier: ${kind} failed`, result?.error);
+      // The server wants the sign-in code again (it remembers a verified code for 12 hours): the next page asks for it.
+      if (/sign-in code/i.test(String(result?.error))) clearTwoFa();
+      return 'failed';
+    }
     return 'sent';
   } catch (err) {
     console.warn(`Email notifier: ${kind} unreachable`, err);

@@ -19,10 +19,18 @@
 
 import { client } from './amplify-init.js';
 
-export const TWOFA_FLAG = 'sdTwoFa'; // sessionStorage: 'ok' once this tab passed (or didn't need) the code
+export const TWOFA_FLAG = 'sdTwoFa'; // sessionStorage: when this tab passed (or didn't need) the code
 
-export const twoFaPassed = () => { try { return sessionStorage.getItem(TWOFA_FLAG) === 'ok'; } catch { return false; } };
-export const markTwoFaPassed = () => { try { sessionStorage.setItem(TWOFA_FLAG, 'ok'); } catch { /* storage blocked */ } };
+// The server remembers a verified code for 12 hours (TwoFactor.verifiedUntil) and refuses staff
+// actions after that, so the tab's "passed" mark expires a little sooner and asks for the code again.
+const TWOFA_HOURS = 11;
+export const twoFaPassed = () => {
+  try {
+    const at = Number(sessionStorage.getItem(TWOFA_FLAG)); // an older 'ok' mark has no time: NaN, so it asks once
+    return Number.isFinite(at) && at > 0 && Date.now() - at < TWOFA_HOURS * 3_600_000;
+  } catch { return false; }
+};
+export const markTwoFaPassed = () => { try { sessionStorage.setItem(TWOFA_FLAG, String(Date.now())); } catch { /* storage blocked */ } };
 export const clearTwoFa = () => { try { sessionStorage.removeItem(TWOFA_FLAG); } catch { /* storage blocked */ } };
 
 /** True once the loginCode backend function is deployed (amplify_outputs.json lists the mutation). */
