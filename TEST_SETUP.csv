@@ -1,0 +1,32 @@
+Section,Column 1,Column 2,Column 3,Column 4,Column 5
+Test accounts,Role,Portal,Email (fill in),Assigned teammate,Notes
+Test accounts,Head Admin,Admin + Media,,,Can do everything
+Test accounts,Secretary,Admin,,,"No schedule changes, no deleting, no publishing"
+Test accounts,IT Team,Sacra ITech,,,"Accounts, storage, logs, backup"
+Test accounts,Media Team,Media,,,"Announcements, library, livestream"
+Test accounts,Parishioner (Juan),Parishioner,,,Main tester for requests and donations
+Test accounts,Parishioner (Maria),Parishioner,,,"Second person, to check privacy"
+Sample people,Name,Birthdate,Use for,,
+Sample people,Juan Santos Dela Cruz,1995-03-15,Baptismal / Confirmation certificate,,
+Sample people,Ana Reyes Villanueva,2001-07-02,"Bride, age 25 on a 2026 wedding",,
+Sample people,Mark Lopez Garcia,2007-01-10,Groom aged 19: needs parental consent,,
+Sample people,Paolo Cruz Ramos,2010-05-05,Groom aged 16: wedding must be blocked,,
+Parish rules,Rule,Value,Tested in,,
+Parish rules,Mass intention,at least ₱50 each,"U-MI-01, U-MI-02",,
+Parish rules,Vehicle / item / pet blessing,at least ₱200,"U-SVC-05, U-SVC-06",,
+Parish rules,House blessing / business dedication,"at least ₱1,000, within 5 km","U-SVC-09, U-SVC-10",,
+Parish rules,Baptism,"₱700 common, ₱3,000 solo",U-SVC-11,,
+Parish rules,Wedding,"₱18,000 total, ₱5,000 down",U-SVC-12 to U-SVC-15,,
+Parish rules,Free cancellation,up to 3 days before,"U-RS-03, U-RS-04",,
+Parish rules,Payment deadline after temporary approval,3 days,"U-RS-06, U-RS-07",,
+Parish rules,Upload limit,10 MB per file,"U-SVC-17, U-SVC-18",,
+Parish rules,Auto sign-out,"15 min staff, 30 min parishioner",IDLE-01 to IDLE-04,,
+Status meanings,Status,Use when,,,
+Status meanings,Not run,Nobody has tried it yet,,,
+Status meanings,Pass,It did exactly what Expected result says,,,
+Status meanings,Fail,It did something else: write what happened in Notes,,,
+Status meanings,Blocked,"Couldn't test it yet (backend not deployed, missing account or data)",,,
+Things to know,"If the Head Admin changed a fee or limit on Parish Rules & Fees, use the new value instead of the one above.",,,,
+Things to know,"Recycle Bin cases (A-BIN, IT-BIN) need the backend ArchivedItem update. Until it is deployed, mark them Blocked.",,,,
+Things to know,The certificate watermark (U-MYR-03) needs a request that was released and saved with Save as Official Copy (A-REC-06).,,,,
+Things to know,"Test on a phone width and in dark mode and Filipino too, not only on a laptop.",,,,
