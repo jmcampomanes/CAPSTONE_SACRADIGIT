@@ -54,8 +54,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       <tr>
         <td>${esc(dayOf(r))}</td><td>${esc(r.requestType)}</td><td class="whitespace-nowrap">${esc(requestRef(r))}</td><td class="whitespace-nowrap">${esc(trackingId('payment', r.id))}</td><td>${esc(r.payerName)}</td>
         <td>${esc(peso(r.amount))}</td><td>${esc(r.method)}</td>
-        <td>${esc(r.referenceNumber)}${dup.has(normalizeReference(r.referenceNumber)) ? ' <span class="badge badge-red">Used twice</span>' : ''}</td>
-        <td>${esc(PAYMENT_STATUS_LABELS[r.status] || r.status)}</td>
+        <td class="whitespace-nowrap">${esc(r.referenceNumber)}${dup.has(normalizeReference(r.referenceNumber)) ? ' <span class="badge badge-red">Used twice</span>' : ''}</td>
+        <td class="whitespace-nowrap">${esc(PAYMENT_STATUS_LABELS[r.status] || r.status)}</td>
       </tr>`).join('') : '<tr><td colspan="9" class="text-center text-gray-400 py-6">No payments match.</td></tr>';
   }
 

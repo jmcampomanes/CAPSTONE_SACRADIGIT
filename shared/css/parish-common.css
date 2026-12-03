@@ -34,6 +34,10 @@
 
 /* Parish Rules & Fees */
 .pr-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+/* Five report filters fit on one line on a laptop instead of leaving one alone below. */
+.pr-filters { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+/* Wide report tables scroll sideways inside their panel instead of being cut off. */
+.table-wrap { overflow-x: auto; }
 .pr-band { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.75rem; align-items: end; margin-bottom: 0.75rem; }
 .pr-note { padding: 0.75rem 1rem; border-radius: 0.75rem; background: #fef9e7; color: #713f12; font-size: 0.8125rem; }
 :root[data-theme="dark"] .pr-note { background: rgba(201, 168, 76, 0.12); color: #e7d9a8; }

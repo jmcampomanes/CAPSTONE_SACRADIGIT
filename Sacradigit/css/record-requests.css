@@ -52,6 +52,15 @@
   gap: 0.625rem;
 }
 
+/* Keep View / Approve / Reject on one line: the action cell takes the room its
+   buttons need instead of squeezing them into a column. Phones may still wrap. */
+.records-table td:last-child { width: 1%; white-space: nowrap; }
+.records-table td .row-actions { flex-wrap: nowrap; }
+@media (max-width: 640px) {
+  .records-table td:last-child { white-space: normal; }
+  .records-table td .row-actions { flex-wrap: wrap; }
+}
+
 .row-approve {
   font-size: 0.6875rem;
   font-weight: 700;
