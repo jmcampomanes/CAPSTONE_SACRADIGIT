@@ -20,6 +20,7 @@ import { uploadData } from 'aws-amplify/storage';
 import seed from './seed-data/csv-certificate-requests.json';
 import { ARCHIVE_DOCUMENTS } from './seed-data/archive-documents.js';
 import { DEMO_REQUESTS } from './seed-data/demo-record-requests.js';
+import { DEMO_PARISH_RECORDS } from './seed-data/demo-parish-records.js';
 
 // The renamed scans, as URLs. They stay out of the production build (this page isn't built).
 const ARCHIVE_IMAGES = import.meta.glob('./seed-data/archive/*.jpg', { query: '?url', import: 'default', eager: true });
@@ -27,6 +28,7 @@ const ARCHIVE_IMAGES = import.meta.glob('./seed-data/archive/*.jpg', { query: '?
 const STORAGE_KEY = 'sacradigit_mock_csv_requests';
 const ARCHIVE_KEY = 'sacradigit_mock_archive_documents';
 const DEMO_KEY = 'sacradigit_mock_demo_requests'; // ids of the presentation requests (this browser only)
+const DEMO_RECORDS_KEY = 'sacradigit_mock_demo_records'; // ids of the demo register entries (this browser only)
 const BATCH = 8; // rows written at once
 
 const load = () => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { records: [], requests: [] }; } catch { return { records: [], requests: [] }; } };
@@ -120,6 +122,19 @@ document.addEventListener('DOMContentLoaded', () => {
       } while (nextToken);
     } catch (err) { log(`Couldn't read Digital Archives (${err.message || 'failed'}); verified requests are added without the link.`, true); }
 
+    // The register entries behind the demo requests, so Verify Your Record finds these people.
+    // Skips any already there (same type, name and date).
+    const have = new Set(archive.map(x => `${x.type}|${x.fullName}|${x.dateOfEvent}`));
+    let recordIds = []; try { recordIds = JSON.parse(localStorage.getItem(DEMO_RECORDS_KEY)) || []; } catch { /* none yet */ }
+    const newRecords = DEMO_PARISH_RECORDS.filter(d => !have.has(`${d.type}|${d.fullName}|${d.dateOfEvent}`));
+    const rr = await inBatches(newRecords, 'Register entries', async (rec) => {
+      const row = check(await client.models.ParishRecord.create(rec));
+      recordIds.push(row.id);
+      archive.push(row);
+      localStorage.setItem(DEMO_RECORDS_KEY, JSON.stringify(recordIds));
+      log(`✓ record ${rec.type}: ${rec.fullName}`);
+    });
+
     const r = await inBatches(DEMO_REQUESTS, 'Demo requests', async (req) => {
       const details = { ...req.details };
       let linkedRecordId;
@@ -143,18 +158,21 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.setItem(DEMO_KEY, JSON.stringify(ids));
       log(`✓ ${req.certificateType}: ${req.requesterName}`);
     });
-    statusEl.textContent = `Done — ${r.done} demo requests added${r.failed ? `, ${r.failed} failed` : ''}. Open Record Requests to see them.`;
+    statusEl.textContent = `Done — ${r.done} demo requests and ${rr.done} register entries added${r.failed + rr.failed ? `, ${r.failed + rr.failed} failed` : ''}. Open Record Requests to see them.`;
     busy(false);
   });
 
   document.getElementById('btn-clear-demo')?.addEventListener('click', async () => {
     const ids = loadDemoIds();
-    if (!ids.length) { statusEl.textContent = 'No demo requests recorded on this browser to remove.'; return; }
+    let recordIds = []; try { recordIds = JSON.parse(localStorage.getItem(DEMO_RECORDS_KEY)) || []; } catch { /* none */ }
+    if (!ids.length && !recordIds.length) { statusEl.textContent = 'No demo requests or records recorded on this browser to remove.'; return; }
     busy(true);
     logEl.innerHTML = '';
     const a = await inBatches(ids, 'Removing demo requests', async (id) => check(await client.models.CertificateRequest.delete({ id })));
+    const b = await inBatches(recordIds, 'Removing demo records', async (id) => check(await client.models.ParishRecord.delete({ id })));
     localStorage.setItem(DEMO_KEY, JSON.stringify([]));
-    statusEl.textContent = `Removed ${a.done} demo requests.`;
+    localStorage.setItem(DEMO_RECORDS_KEY, JSON.stringify([]));
+    statusEl.textContent = `Removed ${a.done} demo requests and ${b.done} register entries.`;
     busy(false);
   });
 
