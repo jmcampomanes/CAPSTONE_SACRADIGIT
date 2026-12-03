@@ -379,8 +379,11 @@ body {
     border-width: 2.5pt;
   }
 
+  /* one sheet: tighter spacing on paper, and never split across pages */
+  .certificate-border { padding: 1.25rem 1.5rem 1.5rem; break-inside: avoid; page-break-inside: avoid; }
+
   @page {
-    size: letter portrait;
+    size: portrait; /* the paper chosen in the print dialog: Letter, Legal, A4… */
     margin: 0.5in;
   }
 
