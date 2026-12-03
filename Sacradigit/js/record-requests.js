@@ -731,6 +731,27 @@ document.addEventListener('DOMContentLoaded', () => {
     'Death Certificate':           ['generate-death-cert-modal', 'death-cert-generate-submit'],
   };
 
+  /* Who asked, for what, and the reference — at the top of the Generate window, so the
+     office knows whose certificate it is when the window opens for a missing detail
+     (e.g. Ricardo Villaruel asking for his son Miguel's baptismal certificate). */
+  function showRequesterIn(modal, r) {
+    const body = modal.querySelector('.modal-body');
+    if (!body) return;
+    let el = body.querySelector('.gen-requester');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'gen-requester so-detail-grid mb-3';
+      body.prepend(el);
+    }
+    const row = (label, value) => `<div><p class="so-detail-label">${escapeHtml(label)}</p><p class="so-detail-value">${escapeHtml(value || '—')}</p></div>`;
+    el.innerHTML = [
+      row('Requested by', r.requesterName),
+      row('Purpose', r.purpose),
+      row('Reference', trackingId('certificate', r.id)),
+      row('Requested on', formatDate(r.createdAt)),
+    ].join('');
+  }
+
   async function openGenerateFor(id, certType) {
     const r = requests.find(x => x.id === id);
     const win = GENERATE_WINDOW[certType] || GENERATE_WINDOW['Baptismal Certificate'];
@@ -744,6 +765,7 @@ document.addEventListener('DOMContentLoaded', () => {
       else if (certType === 'Marriage Certificate') openGenerateMarriageCertModal(id);
       else if (certType === 'Death Certificate') openGenerateDeathCertModal(id);
       else openGenerateCertModal(id);
+      showRequesterIn(modal, r);
       await fillGenerateFromRecord(r, { quiet: true });
       const submit = document.getElementById(win[1]);
       submit.click(); // the window's first press goes to its Review step…
@@ -823,12 +845,13 @@ document.addEventListener('DOMContentLoaded', () => {
      Keys are the request form's detail keys; 'officiant' is
      added from the register.
   ------------------------------------------ */
+  // register: the window's Book / Page / Line boxes, filled from the archive entry (Confirmation has none).
   const GENERATE_FROM_RECORD = {
-    'Baptismal Certificate':       { name: ['cert-child-name'], officiant: 'cert-priest' },
+    'Baptismal Certificate':       { name: ['cert-child-name'], officiant: 'cert-priest', register: ['cert-book-no', 'cert-page', 'cert-line'] },
     'Confirmation Certificate':    { name: ['confirm-cert-name'], officiant: 'confirm-cert-bishop' },
-    'First Communion Certificate': { name: ['fc-cert-name'], officiant: 'fc-cert-priest' },
-    'Marriage Certificate':        { name: ['marriage-cert-groom-name', 'marriage-cert-bride-name'], officiant: 'marriage-cert-priest' },
-    'Death Certificate':           { name: ['death-cert-name'], officiant: 'death-cert-priest' },
+    'First Communion Certificate': { name: ['fc-cert-name'], officiant: 'fc-cert-priest', register: ['fc-cert-book-no', 'fc-cert-page', 'fc-cert-line'] },
+    'Marriage Certificate':        { name: ['marriage-cert-groom-name', 'marriage-cert-bride-name'], officiant: 'marriage-cert-priest', register: ['marriage-cert-book-no', 'marriage-cert-page', 'marriage-cert-line'] },
+    'Death Certificate':           { name: ['death-cert-name'], officiant: 'death-cert-priest', register: ['death-cert-book-no', 'death-cert-page', 'death-cert-line'] },
   };
 
   // subject: the detail key(s) naming the person(s) the certificate is about;
@@ -926,6 +949,34 @@ document.addEventListener('DOMContentLoaded', () => {
       put(spec.date, rec.dateOfEvent);
       if (spec.birth) put(spec.birth, rec.birthdate);
       put('officiant', rec.officiant);
+
+      // The rest of what the register holds. A request made through "Verify your details"
+      // carries none of it (the parishioner only typed name and dates), so without this
+      // the parents, godparents and place stayed blank on Generate and in View.
+      // JSON fields come back as text, sometimes encoded twice; a plain name ("Ricardo Villaruel") stays as it is.
+      const json = (v) => {
+        for (let i = 0; i < 2 && typeof v === 'string' && /^\s*[[{"]/.test(v); i++) {
+          try { v = JSON.parse(v); } catch { break; }
+        }
+        return v;
+      };
+      put('father-name', json(rec.fatherName));
+      put('mother-name', json(rec.motherName));
+      put('birthplace', rec.birthplace);
+      const sponsorList = json(rec.sponsors);
+      const sponsors = (Array.isArray(sponsorList) ? sponsorList : []).map(s => (s && typeof s === 'object' && 'name' in s ? s.name : s));
+      if (r.certificateType === 'Marriage Certificate') {
+        put('witness-1', sponsors[0]); put('witness-2', sponsors[1]);
+        put('marriage-place', rec.placeOfEvent);
+      } else if (r.certificateType === 'Confirmation Certificate') {
+        put('sponsor-name', sponsors[0]);
+      } else if (r.certificateType === 'Death Certificate') {
+        put('place-of-death', rec.placeOfEvent);
+      } else {
+        put('sponsor-1', sponsors[0]); put('sponsor-2', sponsors[1]);
+      }
+      // Book / Page / Line aren't request fields, so they ride beside the details.
+      if (rec.bookNo || rec.pageNo || rec.lineNo) data.register = [rec.bookNo, rec.pageNo, rec.lineNo];
     }
 
     // 3. Still no name: the requester's own.
@@ -1003,6 +1054,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // Whoever signed the register entry is the officiant; replaces the office's default.
     const officiantEl = document.getElementById(map.officiant);
     if (officiantEl && data.officiant) { officiantEl.value = data.officiant; filled++; }
+    // Book / Page / Line from the register, only into empty boxes.
+    (map.register || []).forEach((fid, i) => {
+      const el = document.getElementById(fid);
+      const value = data.register?.[i];
+      if (el && !el.value && value) { el.value = value; filled++; }
+    });
 
     if (filled && !quiet) showToast('Form filled in from the parish records — please check it before generating.');
   }

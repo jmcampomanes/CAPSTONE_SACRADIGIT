@@ -31,6 +31,11 @@ const DEMO_KEY = 'sacradigit_mock_demo_requests'; // ids of the presentation req
 const DEMO_RECORDS_KEY = 'sacradigit_mock_demo_records'; // ids of the demo register entries (this browser only)
 const BATCH = 8; // rows written at once
 
+// ParishRecord's fatherName, motherName and sponsors are JSON fields: saved as JSON text, like every
+// other JSON field in the app (CertificateRequest.details). Strings pass through unchanged.
+const asJson = (v) => (v === undefined || v === null || typeof v === 'string' ? v ?? undefined : JSON.stringify(v));
+const withJsonFields = (rec) => ({ ...rec, fatherName: asJson(rec.fatherName), motherName: asJson(rec.motherName), sponsors: asJson(rec.sponsors) });
+
 const load = () => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { records: [], requests: [] }; } catch { return { records: [], requests: [] }; } };
 const save = (v) => localStorage.setItem(STORAGE_KEY, JSON.stringify(v));
 
@@ -93,6 +98,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const row = check(await client.models.ParishRecord.create({
         fullName: doc.fullName, type: doc.type, dateOfEvent: doc.dateOfEvent, officiant: doc.officiant,
         birthdate: doc.birthdate || undefined, addedByName: 'Parish Office', status: 'digitized', fileURL: path,
+        // What else the scan shows (parents, sponsor, Book / Page / Line), for Generate Certificate.
+        birthplace: doc.birthplace || undefined, fatherName: asJson(doc.fatherName), motherName: asJson(doc.motherName),
+        sponsors: asJson(doc.sponsors), bookNo: doc.bookNo || undefined, pageNo: doc.pageNo || undefined, lineNo: doc.lineNo || undefined,
       }));
       ids.push(row.id);
       localStorage.setItem(ARCHIVE_KEY, JSON.stringify(ids));
@@ -128,7 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let recordIds = []; try { recordIds = JSON.parse(localStorage.getItem(DEMO_RECORDS_KEY)) || []; } catch { /* none yet */ }
     const newRecords = DEMO_PARISH_RECORDS.filter(d => !have.has(`${d.type}|${d.fullName}|${d.dateOfEvent}`));
     const rr = await inBatches(newRecords, 'Register entries', async (rec) => {
-      const row = check(await client.models.ParishRecord.create(rec));
+      const row = check(await client.models.ParishRecord.create(withJsonFields(rec)));
       recordIds.push(row.id);
       archive.push(row);
       localStorage.setItem(DEMO_RECORDS_KEY, JSON.stringify(recordIds));
