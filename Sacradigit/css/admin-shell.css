@@ -698,6 +698,9 @@ input[type="date"].form-input::-webkit-date-and-time-value { text-align: left; }
 :is(.records-table, .acct-table) .row-reject:hover { background: #fef2f2; color: #991b1b; }
 :root[data-theme="dark"] :is(.records-table, .acct-table) :is(.row-view, .row-cert, .row-reject) { background: transparent; color: #e5e8ef; border-color: #3a4459; }
 :root[data-theme="dark"] :is(.records-table, .acct-table) .row-reject { color: #fca5a5; border-color: #7f1d1d; }
+:is(.records-table, .acct-table) .row-remove { color: #b91c1c; border-color: #fca5a5; }
+:is(.records-table, .acct-table) .row-remove:hover { background: #fef2f2; color: #991b1b; }
+:root[data-theme="dark"] :is(.records-table, .acct-table) .row-remove { background: transparent; color: #fca5a5; border-color: #7f1d1d; }
 
 /* ---------- Row action buttons outside tables (lists, cards) ----------
    Same look as the table row buttons above, so every page follows one rule:

@@ -13,7 +13,9 @@ import { notifyCertificateUpdate } from '../../shared/js/email-notify.js';
 import { createMarriageForm, MARRIAGE_STEPS } from '../../shared/js/marriage-request-form.js';
 import { createCertStepForm } from '../../shared/js/certificate-step-forms.js';
 import { lookupPerson, splitFullName } from './seed-data/family-directory.js';
-import { showToast, confirmDialog, reportEmail } from './admin-ui.js';
+import { showToast, confirmDialog, reasonDialog, reportEmail } from './admin-ui.js';
+import { can } from '../../shared/js/permissions.js';
+import { currentUser, currentUserName } from '../../shared/js/auth.js';
 import { attachMockAutofill } from '../../shared/js/mock-autofill.js';
 import { trackArrivals, isFresh } from '../../shared/js/motion.js'; // new rows arrive gold (motion-guide.html)
 
@@ -235,6 +237,11 @@ document.addEventListener('DOMContentLoaded', () => {
           decision = `<button type="button" class="row-btn row-release row-approve" data-id="${r.id}" data-release="1">Release</button>`;
         }
 
+        // Any request can be taken off the list; the Audit Log keeps who did it, why, and what it held.
+        const removeBtn = can(currentUser(), 'certificates', 'delete')
+          ? `<button type="button" class="row-btn row-remove" data-id="${r.id}" aria-label="Remove ${who}'s request">Remove…</button>`
+          : '';
+
         const label = statusLabel[r.status] || r.status;
         const select = r.status === 'pending'
           ? `<input type="checkbox" class="row-check req-check" data-id="${r.id}" aria-label="Select ${who}'s request" ${selectedIds.has(r.id) ? 'checked' : ''} />`
@@ -247,7 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <td>${formatDate(r.createdAt)}</td>
           <td class="purpose-cell" title="${escapeHtml(r.purpose)}">${escapeHtml(r.purpose) || '—'}</td>
           <td><span class="badge ${badgeClass[r.status] || 'badge-gray'}" data-sd-status="s-${r.id}:${r.status}">${label}</span></td>
-          <td class="text-right"><div class="row-actions">${certBtn}${viewBtn}${decision}</div></td>
+          <td class="text-right"><div class="row-actions">${certBtn}${viewBtn}${decision}${removeBtn}</div></td>
         `;
         tbody.appendChild(tr);
       });
@@ -351,6 +358,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const rejectBtn  = e.target.closest('.row-reject');
     const viewBtn    = e.target.closest('.row-view');
     const certBtn    = e.target.closest('.row-cert');
+    const removeBtn  = e.target.closest('.row-remove');
 
     if (certBtn) openGenerateFor(certBtn.dataset.id, certBtn.dataset.certType);
 
@@ -389,7 +397,37 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (rejectBtn) openRejectModal(rejectBtn.dataset.id);
     if (viewBtn) openViewModal(viewBtn.dataset.id);
+    if (removeBtn) removeRequest(removeBtn.dataset.id);
   });
+
+  /* Remove a request from the list, whatever its status. The reason is written onto the request
+     first, so the Audit Log's entry for the deletion carries it along with everything the
+     request held (activity-log.js keeps a deleted record's details). */
+  async function removeRequest(id) {
+    const r = requests.find(x => x.id === id);
+    if (!r) return;
+    if (!can(currentUser(), 'certificates', 'delete')) { showToast('Only the Head Admin can remove requests.', true); return; }
+    const reason = await reasonDialog({
+      title: `Remove ${r.requesterName}’s ${r.certificateType}?`,
+      message: `It is taken off this list (status: ${statusLabel[r.status] || r.status}). Who removed it, when, the reason and everything the request held stay in the Audit Log.`,
+      detail: `Reference ${trackingId('certificate', r.id)}`,
+      input: { label: 'Reason for removing', placeholder: 'e.g. Duplicate request, or sent by mistake' },
+      confirmLabel: 'Remove',
+    });
+    if (!reason) return;
+    try {
+      const by = currentUserName() || 'Parish Office';
+      const marked = await client.models.CertificateRequest.update({ id: r.id, rejectionReason: `Removed by ${by}: ${reason}` });
+      if (marked.errors) throw new Error(marked.errors.map(e => e.message).join('; '));
+      const result = await client.models.CertificateRequest.delete({ id: r.id });
+      if (result.errors) throw new Error(result.errors.map(e => e.message).join('; '));
+      selectedIds.delete(r.id);
+      showToast(`${r.requesterName}’s ${r.certificateType} was removed. It is recorded in the Audit Log.`);
+    } catch (err) {
+      console.error('Failed to remove request:', err);
+      showToast(err.message || "Couldn't remove the request.", true);
+    }
+  }
 
   /* ------------------------------------------
      7. FILTER WIRING
