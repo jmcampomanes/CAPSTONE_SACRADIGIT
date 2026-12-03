@@ -1,14 +1,9 @@
 /* ============================================
    SacraDigit Admin — Seed Mock Certificate Requests
    Dev-only utility, not linked from the app's nav.
-   Writes the requests of the people in
-   fake-account-candidates.csv (built into
-   seed-data/csv-certificate-requests.json by
-   tools/mock-community/seed-csv-requests.mjs):
-
-     1. each register entry  -> ParishRecord (Digital Archives)
-     2. each request         -> CertificateRequest (Record Requests),
-                                linkedRecordId pointing at its entry
+   Adds the demo archive documents and the
+   presentation requests (seed-data/), and removes
+   mock rows seeded from this browser earlier.
 
    Rows this tool creates are tracked by id in localStorage
    (this browser only) so "Clear Mock Data" removes exactly
@@ -17,7 +12,6 @@
 
 import { client } from '../../shared/js/amplify-init.js';
 import { uploadData } from 'aws-amplify/storage';
-import seed from './seed-data/csv-certificate-requests.json';
 import { ARCHIVE_DOCUMENTS } from './seed-data/archive-documents.js';
 import { DEMO_REQUESTS } from './seed-data/demo-record-requests.js';
 import { DEMO_PARISH_RECORDS } from './seed-data/demo-parish-records.js';
@@ -40,7 +34,6 @@ const load = () => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) 
 const save = (v) => localStorage.setItem(STORAGE_KEY, JSON.stringify(v));
 
 document.addEventListener('DOMContentLoaded', () => {
-  const seedBtn = document.getElementById('btn-seed');
   const clearBtn = document.getElementById('btn-clear');
   const statusEl = document.getElementById('seed-status');
   const logEl = document.getElementById('seed-log');
@@ -54,7 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
     logEl.scrollTop = logEl.scrollHeight;
   };
   const busy = (on) => {
-    seedBtn.disabled = clearBtn.disabled = on;
+    clearBtn.disabled = on;
     ['btn-seed-archive', 'btn-seed-demo', 'btn-clear-demo'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = on; });
   };
   const check = (res) => { if (res.errors) throw new Error(res.errors.map(e => e.message).join('; ')); return res.data; };
@@ -181,46 +174,6 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem(DEMO_KEY, JSON.stringify([]));
     localStorage.setItem(DEMO_RECORDS_KEY, JSON.stringify([]));
     statusEl.textContent = `Removed ${a.done} demo requests and ${b.done} register entries.`;
-    busy(false);
-  });
-
-  seedBtn.addEventListener('click', async () => {
-    const stored = load();
-    if (stored.requests.length && !confirm(`${stored.requests.length} mock requests were already seeded from this browser. Seed again (duplicates)?`)) return;
-    busy(true);
-    logEl.innerHTML = '';
-    const keep = { records: [...stored.records], requests: [...stored.requests] };
-    const recordIds = new Map(); // register key -> ParishRecord id
-
-    const r1 = await inBatches(seed.records, 'Records', async (rec) => {
-      const { key, ...fields } = rec;
-      const row = check(await client.models.ParishRecord.create({
-        ...fields,
-        birthdate: fields.birthdate || undefined,
-        officiant: fields.officiant || undefined,
-      }));
-      recordIds.set(key, row.id);
-      keep.records.push(row.id);
-      save(keep);
-    });
-
-    const r2 = await inBatches(seed.requests, 'Requests', async (req) => {
-      const row = check(await client.models.CertificateRequest.create({
-        requesterName: req.requesterName,
-        certificateType: req.certificateType,
-        email: req.email,
-        purpose: req.purpose,
-        notes: req.notes || undefined,
-        details: JSON.stringify(req.details),
-        status: req.status,
-        rejectionReason: req.rejectionReason || undefined,
-        linkedRecordId: req.recordKey ? recordIds.get(req.recordKey) : undefined,
-      }));
-      keep.requests.push(row.id);
-      save(keep);
-    });
-
-    statusEl.textContent = `Done — ${r1.done} records and ${r2.done} requests created${r1.failed + r2.failed ? `, ${r1.failed + r2.failed} failed` : ''}.`;
     busy(false);
   });
 
