@@ -1136,19 +1136,63 @@ document.addEventListener('DOMContentLoaded', () => {
      Record Requests" link is hidden since we're already here. "Back to Edit"
      reopens the same Generate window with every field still filled in. */
   const previewScreen = document.getElementById('cert-preview-screen');
-  const previewFrame  = document.getElementById('cert-preview-frame');
+  let previewFrame    = document.getElementById('cert-preview-frame');
   const previewLoading = document.getElementById('cert-preview-loading');
   let previewFromModal = null;
 
+  /* Each preview gets a brand-new frame, loaded only after the browser history has settled.
+     Closing the Generate window steps history back once (admin-page-view.js). A reused
+     frame's page loads are history entries too, so that step used to take the frame back
+     to the previous certificate (a Confirmation showing the last Baptism). A new frame's
+     first page adds no history entry, and waiting for the step means it can't undo the load. */
+  function onPreviewLoaded(frame) {
+    if (frame !== previewFrame) return; // an older frame finishing late
+    try {
+      // Same site, so we can tidy the embedded page: no "Back to Record Requests" inside the frame.
+      frame.contentDocument?.querySelector('.toolbar-back')?.remove();
+    } catch { /* not reachable — leave it as is */ }
+    previewLoading.classList.add('hidden');
+    frame.classList.remove('is-loading');
+  }
+
+  function loadPreviewFrame(url) {
+    const frame = document.createElement('iframe');
+    frame.id = 'cert-preview-frame';
+    frame.className = 'cert-preview-frame';
+    frame.title = 'Certificate preview';
+    if (url) {
+      frame.classList.add('is-loading');
+      frame.addEventListener('load', () => onPreviewLoaded(frame));
+      frame.src = url;
+    }
+    previewFrame.replaceWith(frame);
+    previewFrame = frame;
+  }
+
+  /** Runs fn once the history step from closing the Generate window is done (or soon, if there is none). */
+  function afterHistoryStep(fn) {
+    let done = false;
+    const run = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('popstate', run);
+      fn();
+    };
+    window.addEventListener('popstate', run);
+    setTimeout(run, 400);
+  }
+
+  let previewToken = 0;
   function openCertPreview({ page, modal, title }) {
     previewFromModal = modal;
     closeModal(modal);
     const src = `${page}?preview=${Date.now()}`; // fresh load every time
+    const token = ++previewToken;
     document.getElementById('cert-preview-title').textContent = title;
     document.getElementById('cert-preview-newtab').href = src;
     previewLoading.classList.remove('hidden');
-    previewFrame.classList.add('is-loading');
-    previewFrame.src = src;
+    loadPreviewFrame(''); // clear the last certificate right away
+    afterHistoryStep(() => { if (token === previewToken) loadPreviewFrame(src); });
     previewScreen.classList.remove('hidden');
     previewScreen.classList.remove('view-enter');
     void previewScreen.offsetWidth;
@@ -1157,21 +1201,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('cert-preview-title').focus({ preventScroll: true });
   }
 
-  previewFrame.addEventListener('load', () => {
-    if (!previewFrame.src || previewFrame.src === 'about:blank') return;
-    try {
-      // Same site, so we can tidy the embedded page: no "Back to Record Requests" inside the frame.
-      previewFrame.contentDocument?.querySelector('.toolbar-back')?.remove();
-    } catch { /* not reachable — leave it as is */ }
-    previewLoading.classList.add('hidden');
-    previewFrame.classList.remove('is-loading');
-  });
-
   function closeCertPreview({ backToEdit = false } = {}) {
     if (previewScreen.classList.contains('hidden')) return;
     previewScreen.classList.add('hidden');
     document.body.classList.remove('cert-preview-open');
-    previewFrame.src = 'about:blank';
+    previewToken++; // a preview still waiting to load is dropped
+    loadPreviewFrame('');
     resetPreviewChrome();
     if (backToEdit && previewFromModal) openModal(previewFromModal);
     previewFromModal = null;
