@@ -56,7 +56,7 @@ const dateAttrs = `min="${MIN_DATE_ISO}" max="${TODAY_ISO}"`;
 
 function fieldsHtml(isMarriage) {
   const text = (id, label) => `<div><label class="form-label" for="${id}">${label} <span class="text-red-500">*</span></label><input id="${id}" class="form-input" /></div>`;
-  const date = (id, label) => `<div><label class="form-label" for="${id}">${label} <span class="text-red-500">*</span></label><input id="${id}" type="date" ${dateAttrs} class="form-input" /></div>`;
+  const date = (id, label) => `<div><label class="form-label" for="${id}">${label} <span class="text-red-500">*</span></label><input id="${id}" type="date" data-past-date ${dateAttrs} class="form-input" /></div>`;
   return isMarriage
     ? `${text('cv-groom', 'Groom’s full name')}${text('cv-bride', 'Bride’s full name')}${date('cv-event', 'Wedding date')}`
     : `${text('cv-name', 'Full name on the record')}${date('cv-birth', 'Birthdate')}${date('cv-event', 'Date of the event')}`;

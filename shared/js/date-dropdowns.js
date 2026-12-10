@@ -29,7 +29,7 @@ const nativeValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 
 // pickers, which choose future dates, keep the calendar.
 const PAST_DATE_ID = /birth|baptism|confirmation|communion|marriage|death/i;
 const isBirthDateInput = (el) =>
-  el instanceof HTMLInputElement && el.type === 'date' && PAST_DATE_ID.test(el.id)
+  el instanceof HTMLInputElement && el.type === 'date' && (PAST_DATE_ID.test(el.id) || el.hasAttribute('data-past-date'))
   && !(el.min && el.min > new Date().toLocaleDateString('en-CA')) && !el.dataset.dateDropdowns;
 
 const daysIn = (year, month) => new Date(year || 2000, month, 0).getDate(); // year unknown: allow Feb 29
