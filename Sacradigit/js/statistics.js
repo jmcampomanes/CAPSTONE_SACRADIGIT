@@ -16,6 +16,7 @@ import { serviceLabel } from '../../shared/js/public-baptism.js';
 import { profileDetailsReady } from '../../shared/js/profile-details.js';
 import { ageOn } from '../../shared/js/wedding-rules.js';
 import { PRIEST_KEY } from '../../shared/js/sacrament-prep.js';
+import { AGE_GROUPS, headcountOf, sumHeadcount } from '../../shared/js/checkin-companions.js';
 import { showToast } from './admin-ui.js';
 
 const MIN_GROUP = 5;
@@ -39,6 +40,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const detailsOf = (r) => { try { return (typeof r.details === 'string' ? JSON.parse(r.details) : r.details) || {}; } catch { return {}; } };
   const longDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   let events = [];
+  let checkIns = []; // MassCheckIn rows, for the attendance by age
 
   const now = new Date();
   $('st-month').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -73,7 +75,29 @@ document.addEventListener('DOMContentLoaded', async () => {
       : '<tr><td colspan="4" class="text-center text-gray-400 py-6">No events this month.</td></tr>';
   }
 
-  const render = () => { renderChart(); renderMonth(); };
+  /* ---------- Mass attendance by age (QR check-in + family + door headcount) ---------- */
+  function renderAttendance() {
+    const month = $('st-month').value;
+    const rows = checkIns.filter(c => (c.massDate || '').startsWith(month));
+    const sum = sumHeadcount(rows);
+    $('st-att-total').textContent = String(sum.total);
+    $('st-att-ages').innerHTML = AGE_GROUPS.map(g => `
+      <div><h3 class="text-sm font-semibold text-gray-900 mb-1">${esc(g.label)} <span class="text-xs font-normal text-gray-500">(${esc(g.hint)})</span></h3>
+        <p class="text-2xl font-bold text-gray-900">${sum[g.key]}<span class="text-xs font-normal text-gray-500"> ${sum.total ? Math.round(sum[g.key] / sum.total * 100) : 0}%</span></p></div>`).join('');
+    const byMass = new Map();
+    rows.forEach(c => {
+      const key = `${c.massDate}|${c.massTime || ''}`;
+      if (!byMass.has(key)) byMass.set(key, { date: c.massDate, time: c.massTime || '', title: c.title || 'Mass', rows: [] });
+      byMass.get(key).rows.push(c);
+    });
+    const list = [...byMass.values()].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+    $('st-att-rows').innerHTML = list.length ? list.map(m => {
+      const h = sumHeadcount(m.rows);
+      return `<tr><td>${esc(longDate(m.date))}</td><td>${esc([m.title, m.time].filter(Boolean).join(' · '))}</td><td>${h.kids}</td><td>${h.teens}</td><td>${h.adults}</td><td><strong>${h.total}</strong></td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="text-center text-gray-400 py-6">No check-ins this month.</td></tr>';
+  }
+
+  const render = () => { renderChart(); renderMonth(); renderAttendance(); };
   $('st-month').addEventListener('change', render);
   $('st-chart').addEventListener('click', (e) => {
     const col = e.target.closest('[data-month]');
@@ -127,6 +151,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       ...services.filter(s => COUNTED.has(s.status) && s.date).map(s => ({ date: s.date, type: serviceLabel(s), name: s.requesterName, priest: detailsOf(s)[PRIEST_KEY] })),
     ];
     render();
+    if (client.models.MassCheckIn) {
+      try { checkIns = await listAll('MassCheckIn'); renderAttendance(); } catch (err) { console.warn('Attendance by age unavailable:', err); }
+    } else $('st-attendance-panel').classList.add('hidden');
     if (profileDetailsReady()) renderDemographics(await listAll('ParishionerPreference'));
     else $('st-demographics-panel').classList.add('hidden');
   } catch (err) {

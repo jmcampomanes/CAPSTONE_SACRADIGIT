@@ -59,4 +59,8 @@ amplify_outputs.json                Amplify backend config (keep at the root)
 | Deleted items and the 30-day archive      | `shared/js/recycle-bin.js` (rules), `shared/js/recycle-bin-view.js` (page); pages `Sacradigit/recycle-bin.html`, `Sacraitech/itech-recycle-bin.html` (BACKEND_CHANGES.md C1) |
 | "SYSTEM GENERATED" watermark on certificates | `shared/js/cert-watermark.js`, opened from `user/js/user-my-requests.js` |
 | Today's date / this month (parish time)   | `shared/js/local-date.js` — never use `toISOString().slice(0, 10)` for a calendar date |
+| Priest choice after the schedule (Request a Service and walk-ins) | `shared/js/priest-picker.js`; the priest list is in Parish Rules & Fees (`shared/js/parish-rules.js`) |
+| Priest's own offering for off-site services | `priestOffering()` in `shared/js/parish-rules.js` |
+| Prayer Wall bad-word filter | `shared/js/profanity.js` |
+| Kids / age counts at Mass check-in | `shared/js/checkin-companions.js` (backend: `BACKEND_PROMPT_PRIEST_WAKE_ATTENDANCE.md`) |
 | Dark mode                                 | run `node tools/build-dark-theme.mjs` (writes `shared/css/theme-dark.css`) |

@@ -19,6 +19,7 @@
 
 import { currentUserName } from '../../shared/js/auth.js';
 import { submitCheckIn, normalizeCode, checkInErrorMessage } from '../../shared/js/mass-checkin.js';
+import { mountCompanionsPrompt } from '../../shared/js/checkin-companions.js';
 
 const esc = (s) => { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; };
 
@@ -129,6 +130,8 @@ export function openCheckInScanner({ onCheckedIn } = {}) {
     input.focus();
   }
 
+  function safeJson(v) { try { return typeof v === 'string' ? JSON.parse(v) : v; } catch { return null; } }
+
   function showDone(res) {
     stopCamera();
     overlay.classList.add('is-done');
@@ -140,7 +143,9 @@ export function openCheckInScanner({ onCheckedIn } = {}) {
         <p class="ci-scan-done-title">${esc(res.message || 'You’re checked in. God bless!')}</p>
         <p class="ci-scan-done-sub">It counts toward your badges in My Badges.</p>
       </div>`;
-    overlay.querySelector('.ci-scan-bottom').innerHTML = `<button type="button" class="btn-lavender ci-scan-done-btn" data-ci-close>Done</button>`;
+    overlay.querySelector('.ci-scan-bottom').innerHTML = `<div data-ci-family></div><button type="button" class="btn-lavender ci-scan-done-btn" data-ci-close>Done</button>`;
+    // Did they bring children or family? (shared/js/checkin-companions.js)
+    if (!res.already || res.checkIn?.id) mountCompanionsPrompt(overlay.querySelector('[data-ci-family]'), { checkInId: res.checkIn?.id, current: res.checkIn?.companions && safeJson(res.checkIn.companions) });
     overlay.querySelector('[data-ci-close]').focus();
     onCheckedIn?.(res);
   }

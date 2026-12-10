@@ -27,11 +27,12 @@ import { SERVICE_TYPES, needsApproval } from '../../shared/js/service-catalog.js
 import { isMobile, mobileDigits, MOBILE_HINT } from '../../shared/js/mobile-number.js';
 import { loadParishRules } from '../../shared/js/parish-rules.js';
 import { createServiceRequest, changeMyRequest } from '../../shared/js/secure-actions.js';
-import { feeFor, parishRules, peso } from '../../shared/js/parish-rules.js';
+import { feeFor, parishRules, peso, priestOffering, isOffsite } from '../../shared/js/parish-rules.js';
+import { createPriestPicker } from '../../shared/js/priest-picker.js';
 import { paymentsReady, submitPayment } from '../../shared/js/payments.js';
 import { mountPaymentBox } from '../../shared/js/payment-box.js';
 import { cancellationTerms, distanceCharge, blessingReach, OFFERED_KEY, DISTANCE_KEY, DISTANCE_FEE_KEY, DISTANCE_CHECK_KEY } from '../../shared/js/request-status.js';
-import { requirementsBeforeFormHtml, hasChecklist, UPLOADS_KEY } from '../../shared/js/sacrament-prep.js';
+import { requirementsBeforeFormHtml, hasChecklist, UPLOADS_KEY, PRIEST_KEY } from '../../shared/js/sacrament-prep.js';
 import { uploadsReady, uploadProblem, uploadRequirement } from '../../shared/js/requirement-uploads.js';
 import {
   checkCouple, accountIsInCouple, AGE_DOCS_KEY, GROOM_EMAIL, BRIDE_EMAIL,
@@ -65,6 +66,7 @@ export const SERVICE_PAGES = {
   'holy-orders':           'user-service-holy-orders.html',
   // Special Masses
   'funeral':               'user-service-funeral-mass.html',
+  'wake-mass':             'user-service-wake-mass.html',
   'anniversary-mass':      'user-service-anniversary-mass.html',
   'baccalaureate-mass':    'user-service-baccalaureate-mass.html',
   'inurnment':             'user-service-inurnment.html',
@@ -93,14 +95,20 @@ function clearFieldError(input) {
   if (msg) msg.remove();
 }
 
-/* --- Pin location map (House Blessing, Business Dedication) — `place` words the hints --- */
+/** "your house", "your business", "the wake" — the place a pin map is about. */
+function placeWord(place, your = '') {
+  if (place === 'wake') return 'the wake';
+  return `${your}${place === 'business' ? 'business' : 'house'}`;
+}
+
+/* --- Pin location map (House Blessing, Business Dedication, Wake Mass) — `place` words the hints --- */
 function pinMapFieldHtml(f) {
   return `
     <div class="sm:col-span-2 pin-map-field" id="q-${f.id}">
       <p class="form-label">Pin your location on the map <span class="pin-map-optional">(optional)</span></p>
-      <p class="pin-map-why">Helps the priest find your ${f.place === 'business' ? 'business' : 'house'}. You can skip this.</p>
+      <p class="pin-map-why">Helps the priest find ${placeWord(f.place, 'your ')}. You can skip this.</p>
       <div class="pin-map-wrap">
-        <div id="${f.id}" class="pin-map" role="application" aria-label="Map — tap to place a pin on your ${f.place || 'house'}"></div>
+        <div id="${f.id}" class="pin-map" role="application" aria-label="Map — tap to place a pin on ${placeWord(f.place, 'your ')}"></div>
         <div class="pin-map-actions">
           <button type="button" class="pin-map-btn" data-pin-action="locate">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7" stroke-width="1.6"/></svg>
@@ -110,7 +118,7 @@ function pinMapFieldHtml(f) {
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
             Find my address
           </button>
-          <span id="${f.id}-status" class="pin-map-status">Tap the map to drop a pin on your ${f.place || 'house'}.</span>
+          <span id="${f.id}-status" class="pin-map-status">Tap the map to drop a pin on ${placeWord(f.place, 'your ')}.</span>
         </div>
       </div>
     </div>`;
@@ -162,18 +170,32 @@ export function initServiceRequestPage(serviceId) {
     ? 'These are the parish\'s fixed schedules. Blessing requests are reviewed by the parish office first — your slot is held for you, and you\'ll be notified once it\'s approved. Track it under "My Service Bookings."'
     : 'These are the parish\'s fixed schedules. The slot you pick is booked for you as soon as you submit — no waiting for approval. You can cancel it anytime under "My Service Bookings."';
 
+  let priestPicker = null; // set below, once the slot picker exists (the slot picker may call onChange while it is built)
   const slotPicker = createSlotPicker(slotPickerEl, {
     type: svc.name,
     records: allBookings,
     closures,
     layout: 'calendar',
-    onChange: renderSlotSummary,
+    onChange: (value) => { renderSlotSummary(value); priestPicker?.refresh(); },
+  });
+
+  /* --- Choose a priest, right after the schedule (shared/js/priest-picker.js) --- */
+  const priestBox = document.createElement('div');
+  priestBox.id = 'svc-priest';
+  priestBox.className = 'svc-priest-box';
+  priestBox.style.marginTop = '1rem';
+  slotSummaryEl.insertAdjacentElement('afterend', priestBox);
+  priestPicker = createPriestPicker(priestBox, {
+    serviceName: svc.name,
+    getRows: pickerRows,
+    getSlot: () => (baptismType === 'public' ? null : slotPicker.getValue()),
   });
 
   watchTakenSlots('blessing', (rows) => {
     allBookings = rows;
     takenLoaded = true;
     slotPicker.refresh(pickerRows());
+    priestPicker?.refresh();
     renderPublicDates();
   });
   watchClosures(client, (next) => {
@@ -201,6 +223,8 @@ export function initServiceRequestPage(serviceId) {
     publicDateId = '';
     document.getElementById('svc-baptism-chooser').classList.remove('has-error');
     slotPickerEl.parentElement.classList.toggle('hidden', type !== 'private');
+    priestBox.classList.toggle('hidden', type === 'public'); // an announced date: the parish assigns the priest
+    priestPicker?.refresh();
     document.getElementById('svc-public-dates').classList.toggle('hidden', type !== 'public');
     document.getElementById('svc-baptism-hint').classList.add('hidden');
     renderPublicDates();
@@ -290,7 +314,7 @@ export function initServiceRequestPage(serviceId) {
         }
         if (canAutofill()) {
           fillAddress(found);
-          setStatus(`Address filled in from your pin — please check it and add the ${field.place === 'business' ? 'building/unit' : 'house/unit'} number if it’s missing.`, 'ok');
+          setStatus(`Address filled in from your pin — please check it and add the ${field.place === 'business' ? 'building/unit' : field.place === 'wake' ? 'room/chapel' : 'house/unit'} number if it’s missing.`, 'ok');
         } else {
           statusEl.dataset.state = 'ok';
           statusEl.innerHTML = `Pinned near <strong>${escapeHtml(found)}</strong>. <button type="button" class="pin-map-use-address">Use this address</button>`;
@@ -330,7 +354,7 @@ export function initServiceRequestPage(serviceId) {
           await lookupAddress(at, { fromLocate: true });
         } else {
           const address = document.getElementById(field.addressField)?.value.trim();
-          if (!address) { setStatus(`Type the ${field.place === 'business' ? 'Business Address' : 'Complete Address'} first, then tap "Find my address."`, 'error'); return; }
+          if (!address) { setStatus(`Type the ${field.place === 'business' ? 'Business Address' : field.place === 'wake' ? 'Wake Address' : 'Complete Address'} first, then tap "Find my address."`, 'error'); return; }
           setStatus('Looking up your address…');
           await pinMap.findAddress(address);
         }
@@ -445,7 +469,8 @@ export function initServiceRequestPage(serviceId) {
     const fee = feeFor(svc.name, { baptismType: baptismType || (isBaptism ? 'private' : '') });
     if (fee.kind !== 'fixed' && fee.kind !== 'minimum') return null;
     const surcharge = distanceCharge(pinText(), parishRules())?.surcharge || 0;
-    return { min: fee.amount + surcharge, surcharge, label: fee.label };
+    const priestFee = priestOffering(svc.name);
+    return { min: fee.amount + surcharge + priestFee, surcharge, priestFee, label: fee.label };
   }
 
   /* The wall is a pop-up. It opens when the person presses Submit (or "Pay now") and has three
@@ -530,7 +555,7 @@ export function initServiceRequestPage(serviceId) {
     input.min = req.min;
     if (!input.value || !raised) input.value = req.min;
     payLastMin = req.min;
-    payModal.querySelector('#svc-pay-note').textContent = `The fee is ${req.label}${req.surcharge ? `, plus ${peso(req.surcharge)} for the distance` : ''}. You can pay more, but not less than ${peso(req.min)}. After you pay, you’ll come back to the form to press Submit Request.`;
+    payModal.querySelector('#svc-pay-note').textContent = `The fee is ${req.label}${req.priestFee ? `, plus the priest’s offering of ${peso(req.priestFee)} (a separate amount that goes to the priest)` : ''}${req.surcharge ? `, plus ${peso(req.surcharge)} for the distance` : ''}. You can pay more, but not less than ${peso(req.min)}. After you pay, you’ll come back to the form to press Submit Request.`;
 
     const amount = Number(input.value);
     const err = payModal.querySelector('#svc-pay-amount-error');
@@ -623,15 +648,31 @@ export function initServiceRequestPage(serviceId) {
       ${fee.kind === 'minimum' && !payMin() ? `
         <label class="form-label mt-2" for="svc-offered">Your offering (₱) <span class="text-red-500">*</span></label>
         <input type="number" id="svc-offered" class="form-input" min="${fee.amount}" step="50" value="${chosen || fee.amount}" />` : ''}`;
+    renderOffsite();
     renderDistance();
     renderPay();
+  }
+
+  /* The priest goes outside the parish: his offering is a separate line from the fee for the event, with a reminder. */
+  function renderOffsite() {
+    let note = document.getElementById('svc-offsite');
+    if (!isOffsite(svc.name)) { note?.remove(); return; }
+    if (!note) { note = document.createElement('div'); note.id = 'svc-offsite'; note.className = 'svc-offsite-note'; feeBox.appendChild(note); }
+    const priestFee = priestOffering(svc.name);
+    const eventFee = feeFor(svc.name);
+    note.innerHTML = `
+      <p><strong>Reminder: the priest comes to you.</strong> His offering is separate from the fee for the ${escapeHtml(svc.name.toLowerCase())} itself.</p>
+      <ul style="margin:.4rem 0 0 1rem;list-style:disc">
+        ${eventFee.kind !== 'quoted' ? `<li>${escapeHtml(svc.name)}: ${escapeHtml(eventFee.label)}</li>` : ''}
+        ${priestFee ? `<li>Priest’s offering: ${escapeHtml(peso(priestFee))}${payMin() ? ' (added to your payment)' : ' (given to the priest, or paid at the parish office)'}</li>` : ''}
+      </ul>`;
   }
 
   function renderDistance() {
     const box = document.getElementById('svc-distance');
     if (!box) return;
     const pinText = pinMap?.getValue() ? formatLatLng(pinMap.getValue()) : '';
-    const reach = mapField ? blessingReach(pinText) : null;
+    const reach = mapField && !mapField.noReach ? blessingReach(pinText) : null;
     if (reach?.tooFar) {
       box.classList.remove('hidden');
       box.textContent = `This address is about ${reach.km} km from the parish. ${svc.name} is only available within about ${reach.maxKm} km of the parish, so we can't take this request. Please pin a place within the parish area.`;
@@ -662,6 +703,7 @@ export function initServiceRequestPage(serviceId) {
   loadParishRules(client).then(() => {
     document.getElementById('svc-terms-text').textContent = `${cancellationTerms()} I agree to these terms.`;
     renderFee();
+    priestPicker?.refresh(); // the Head Admin's list of priests has arrived
   });
   if (usesPayments) {
     document.getElementById('svc-booking-note').textContent = 'Your slot is held while the parish office reviews this. Services with a set fee are paid right here before you submit; the slot is confirmed once the office checks your payment.';
@@ -724,6 +766,12 @@ export function initServiceRequestPage(serviceId) {
     if (!svcContactInput.value.trim()) { setFieldError(svcContactInput, 'Please enter a contact number.'); missing.push(['Contact Number', svcContactInput]); }
     else if (!isMobile(svcContactInput.value)) { setFieldError(svcContactInput, MOBILE_HINT); missing.push(['Contact Number', svcContactInput]); }
 
+    priestBox.classList.remove('has-error');
+    if (baptismType !== 'public' && slotPicker.getValue() && !priestPicker.isComplete()) {
+      priestBox.classList.add('has-error');
+      missing.push(['priest (or Any available priest)', priestBox]);
+    }
+
     // The schedule's own message ("Please pick a date and time.") is written
     // under the calendar by field-messages.js when it turns red.
     const publicDate = publicDates.find(d => d.id === publicDateId);
@@ -757,7 +805,7 @@ export function initServiceRequestPage(serviceId) {
     }
 
     // House / business blessings: only places within the parish's own area.
-    const reach = mapField ? blessingReach(pinMap?.getValue() ? formatLatLng(pinMap.getValue()) : '', parishRules()) : null;
+    const reach = mapField && !mapField.noReach ? blessingReach(pinMap?.getValue() ? formatLatLng(pinMap.getValue()) : '', parishRules()) : null;
     if (reach?.tooFar) {
       renderDistance();
       window.showToast(`${svc.name} is only for places within about ${reach.maxKm} km of the parish. Your pin is about ${reach.km} km away.`, true);
@@ -816,9 +864,14 @@ export function initServiceRequestPage(serviceId) {
     });
 
     if (offeredEl) details[OFFERED_KEY] = Number(offeredEl.value);
+    const chosenPriest = baptismType === 'public' ? '' : priestPicker.getValue().priest;
+    if (chosenPriest) details[PRIEST_KEY] = chosenPriest;
+    const priestFee = priestOffering(svc.name);
+    if (priestFee) details['Priest Offering'] = priestFee;
     if (payReq) {
-      // The server needs the offered amount on a blessing; with no payment it is the minimum.
-      details[OFFERED_KEY] = (paid ? paid.amount : payReq.min) - payReq.surcharge;
+      // The server needs the offered amount on a blessing; with no payment it is the minimum. The priest's
+      // offering is a separate line, so it is taken out: what's left is the offering for the service itself.
+      details[OFFERED_KEY] = (paid ? paid.amount : payReq.min) - payReq.surcharge - (payReq.priestFee || 0);
       if (paid) {
         // Payment truth is the PaymentRecord saved below; this line lets the office see it on the request too.
         details['Paid With Request'] = `${peso(paid.amount)} by ${paid.method}, transaction no. ${paid.referenceNumber}`;

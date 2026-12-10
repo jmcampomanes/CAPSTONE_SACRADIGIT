@@ -13,6 +13,8 @@ import {
   checkInReady, startSession, closeSession, watchSessionCheckIns,
   codeFor, rotateCode, checkInUrl, formatCode, massStart,
 } from '../../shared/js/mass-checkin.js';
+import { AGE_GROUPS, sumHeadcount, headcountText, addHeadcount } from '../../shared/js/checkin-companions.js';
+import { currentUserName } from '../../shared/js/auth.js';
 
 const escapeHtml = (s) => { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; };
 
@@ -41,7 +43,15 @@ export function initCheckInDisplay({ showToast }) {
         </div>
         <div class="ci-right">
           <div class="ci-qr" id="ci-qr"></div>
-          <div class="ci-count"><span id="ci-count">0</span> checked in</div>
+          <div class="ci-count"><span id="ci-count">0</span> people at this Mass</div>
+          <p class="ci-ages" id="ci-ages"></p>
+          <form class="ci-headcount" id="ci-headcount" autocomplete="off">
+            <p class="ci-headcount-title">Add people without a phone (children, seniors)</p>
+            <div class="ci-headcount-row">
+              ${AGE_GROUPS.map(g => `<label>${g.label} <small>${g.hint}</small><input type="number" min="0" max="200" value="0" data-age="${g.key}" /></label>`).join('')}
+              <button type="submit" class="ci-btn">Add</button>
+            </div>
+          </form>
           <p class="ci-closes" id="ci-closes"></p>
         </div>
       </div>
@@ -69,7 +79,12 @@ export function initCheckInDisplay({ showToast }) {
 
     if (unwatch) unwatch();
     unwatch = watchSessionCheckIns(sess.id, (items) => {
-      document.getElementById('ci-count').textContent = items.length;
+      // Everyone counts: each check-in is the person plus the family they added, and the door headcount adds the rest.
+      const heads = sumHeadcount(items);
+      document.getElementById('ci-count').textContent = heads.total;
+      document.getElementById('ci-ages').textContent = heads.total
+        ? `${items.filter(c => !String(c.parishionerKey || '').startsWith('headcount:')).length} checked in by phone · ${AGE_GROUPS.map(g => `${heads[g.key]} ${g.label.toLowerCase()}`).join(' · ')}`
+        : '';
       const recent = items.slice().sort((a, b) => String(b.checkedInAt).localeCompare(String(a.checkedInAt))).slice(0, 8);
       // First names only on the big screen, for privacy.
       document.getElementById('ci-recent').innerHTML = recent.length
@@ -93,6 +108,19 @@ export function initCheckInDisplay({ showToast }) {
     session = null;
   }
 
+  document.getElementById('ci-headcount').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!session) return;
+    const counts = Object.fromEntries([...e.currentTarget.querySelectorAll('[data-age]')].map(i => [i.dataset.age, Number(i.value) || 0]));
+    try {
+      await addHeadcount(session, counts, { byName: currentUserName() });
+      e.currentTarget.querySelectorAll('[data-age]').forEach(i => { i.value = 0; });
+      showToast(`Added: ${headcountText({ ...counts, total: counts.kids + counts.teens + counts.adults })}.`);
+    } catch (err) {
+      console.error('Could not add the headcount:', err);
+      showToast(err.message || 'Couldn’t add them.', true);
+    }
+  });
   document.getElementById('ci-back').addEventListener('click', hide);
   document.getElementById('ci-fullscreen').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

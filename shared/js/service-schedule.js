@@ -54,6 +54,9 @@ export const SERVICE_SCHEDULES = {
 
   // Special Masses
   'Funeral Mass':                { days: WEEKDAYS,  times: ['08:00 AM', '10:00 AM', '02:00 PM'],             capacity: 1,  leadDays: 1,  windowDays: 14,  location: 'Main Church' },
+  // Mass at the wake (the priest travels). Capacity 3 = one wake Mass per priest at the same hour;
+  // the priest chosen on the form is what keeps one priest from being in two places (see priest-picker.js).
+  'Wake Mass':                   { days: EVERY_DAY, times: ['10:00 AM', '03:00 PM', '07:00 PM'],             capacity: 3,  leadDays: 1,  windowDays: 14,  locationField: 'Wake Address' },
   // Columbary is open Tue–Sun and closed Mondays (parish rules)
   'Inurnment':                   { days: [2, 3, 4, 5, 6], times: ['09:00 AM', '10:00 AM', '03:00 PM'],     capacity: 1,  leadDays: 2,  windowDays: 60,  location: 'Parish Columbary' },
   'Anniversary Mass':            { days: [5, 6],    times: ['10:00 AM', '03:00 PM'],                         capacity: 1,  leadDays: 7,  windowDays: 120, location: 'Main Church' },

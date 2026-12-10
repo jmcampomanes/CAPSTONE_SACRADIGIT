@@ -29,6 +29,8 @@
 
 import { client } from '../../shared/js/amplify-init.js';
 import { SERVICE_CATEGORIES, SERVICE_TYPES, SERVICE_NEEDS, serviceCardHtml, needButtonsHtml } from '../../shared/js/service-catalog.js';
+import { createPriestPicker } from '../../shared/js/priest-picker.js';
+import { PRIEST_KEY } from '../../shared/js/sacrament-prep.js';
 import { createSlotPicker, slotHasRoom, locationFor, logBookingAction, MAP_PIN_LABEL, googleMapsUrl } from '../../shared/js/service-schedule.js';
 import { nameFieldsHtml, readNameFields, setNameFields, nameFieldsFilled, isNameEmpty, formatFullName } from '../../shared/js/name-utils.js';
 import { createPinMap, formatLatLng } from '../../shared/js/pin-map.js';
@@ -142,6 +144,7 @@ export function initWalkInService({ showToast, getRecords, getClosures, backLabe
 
   let chosen = null;   // the service being booked
   let picker = null;
+  let priestPicker = null;
   let pinMap = null;
   const currentService = () => chosen;
 
@@ -285,7 +288,21 @@ export function initWalkInService({ showToast, getRecords, getClosures, backLabe
         pickerEl.classList.remove('has-error');
         summaryEl.classList.toggle('hidden', !slot);
         if (slot) summaryEl.textContent = `Selected: ${fmtLongDate(slot.date)} at ${slot.time}`;
+        priestPicker?.refresh();
       },
+    });
+
+    // Which priest takes it (shared/js/priest-picker.js): optional for the office, who can leave it for later.
+    $('walkin-priest')?.remove();
+    const priestBox = document.createElement('div');
+    priestBox.id = 'walkin-priest';
+    priestBox.className = 'svc-priest-box';
+    priestBox.style.marginTop = '1rem';
+    summaryEl.insertAdjacentElement('afterend', priestBox);
+    priestPicker = createPriestPicker(priestBox, {
+      serviceName: svc.name,
+      getRows: () => [...getRecords(), ...holdRows(publicDates)],
+      getSlot: () => (baptismType === 'public' ? null : picker && picker.getValue()),
     });
   }
 
@@ -419,6 +436,8 @@ export function initWalkInService({ showToast, getRecords, getClosures, backLabe
       if (v) details[f.label] = v;
     });
     details[BOOKED_BY_LABEL] = 'Parish Office (walk-in)';
+    const walkinPriest = baptismType === 'public' ? '' : priestPicker?.getValue().priest;
+    if (walkinPriest) details[PRIEST_KEY] = walkinPriest;
     if (svc.id === 'wedding') {
       const { blocked, docs } = checkCouple({ groomBirth: $('walkin-f-groom-birth').value, brideBirth: $('walkin-f-bride-birth').value, weddingDate: slot.date });
       if (blocked.length) { showToast(blocked.join(' '), true); return; }

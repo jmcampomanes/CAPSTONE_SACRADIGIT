@@ -10,6 +10,7 @@
    ============================================ */
 
 import { currentUserName } from '../../shared/js/auth.js';
+import { mountCompanionsPrompt } from '../../shared/js/checkin-companions.js';
 import { checkInReady, watchOpenSessions, submitCheckIn, alreadyCheckedIn, normalizeCode, massStart, checkInErrorMessage } from '../../shared/js/mass-checkin.js';
 
 export function mountCheckInCard(box) {
@@ -21,6 +22,9 @@ export function mountCheckInCard(box) {
     return when ? when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : (s.massTime || '');
   };
 
+  // "Did you bring family?" sits under the card, outside what render() redraws, so counting people isn't reset every minute.
+  const familyHost = document.createElement('div');
+  box.insertAdjacentElement('afterend', familyHost);
   let sessions = [];
   const checkedIn = new Set(); // session ids this person is checked in to
   let busy = false;
@@ -92,7 +96,8 @@ export function mountCheckInCard(box) {
       if (res.ok) {
         const sid = res.checkIn?.sessionId || (waiting.length === 1 ? waiting[0].id : null);
         if (sid) checkedIn.add(sid);
-        else {
+        if (res.checkIn?.id && !res.already) mountCompanionsPrompt(familyHost, { checkInId: res.checkIn.id });
+        if (!sid) {
           // Several Masses open: ask which one it went to
           await Promise.all(waiting.map(async (s) => {
             if (await alreadyCheckedIn(s.id, name).catch(() => false)) checkedIn.add(s.id);

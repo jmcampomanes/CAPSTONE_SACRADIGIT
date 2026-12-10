@@ -39,7 +39,16 @@ export const DEFAULT_RULES = {
     // Hall rental, per hour. These two are starting figures: the Head Admin sets the real rates in Parish Rules & Fees.
     facilityMultiPurposeHour: 500,
     facilityThirdFloorHour: 300,
+    // Wake Mass (the priest says Mass where the deceased lies in state): the parish's fee for the Mass itself.
+    wakeMass: 1000,
+    // The priest's own offering when he goes outside the parish (house / business blessing, wake Mass,
+    // anointing at home or hospital). It is separate from the fee for the event itself and goes to the priest.
+    // The Head Admin sets the real amount in Parish Rules & Fees; 0 turns it off.
+    priestOffsite: 500,
   },
+  // The priests a parishioner can choose from after picking a schedule. The Head Admin edits this list
+  // in Parish Rules & Fees (one name per line).
+  priests: ['Parish Priest', 'Associate Priest', 'Assistant Priest'],
   paymentDeadlineDays: 3,      // after temporary approval
   freeCancelDays: 3,           // before the event
   serverScoutDays: 7,          // admins start filling slots
@@ -65,6 +74,8 @@ export const FEE_LABELS = {
   weddingDown: 'Wedding (down payment)',
   facilityMultiPurposeHour: 'Multi-Purpose Hall (per hour)',
   facilityThirdFloorHour: '3rd Floor Hall (per hour)',
+  wakeMass: 'Wake Mass (parish fee for the Mass)',
+  priestOffsite: 'Priest’s offering for a visit outside the parish (separate from the event fee)',
 };
 
 const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -79,6 +90,8 @@ function merge(saved) {
     pin: { ...DEFAULT_RULES.pin, ...(s.pin || {}) },
     fees: { ...DEFAULT_RULES.fees, ...(s.fees || {}) },
     distanceBands: Array.isArray(s.distanceBands) ? s.distanceBands : [],
+    priests: Array.isArray(s.priests) && s.priests.some(n => String(n).trim())
+      ? s.priests.map(n => String(n).trim()).filter(Boolean) : [...DEFAULT_RULES.priests],
   };
 }
 
@@ -137,6 +150,9 @@ export function feeFor(typeName, { baptismType = '', rules = current } = {}) {
     const amount = baptismType === 'public' ? f.baptismPublic : f.baptismPrivate;
     return { kind: 'fixed', amount, label: `${peso(amount)} (the office may add to this for additional requests)` };
   }
+  if (typeName === 'Wake Mass') {
+    return { kind: 'fixed', amount: f.wakeMass, label: peso(f.wakeMass) };
+  }
   if (typeName === 'Wedding') {
     return { kind: 'fixed', amount: f.weddingTotal, label: `${peso(f.weddingTotal)} total, ${peso(f.weddingDown)} down payment` };
   }
@@ -170,3 +186,20 @@ export function kmBetween(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 6371 * 2 * Math.asin(Math.sqrt(h));
 }
+
+/* ---------- The priest's own offering ----------
+   When the priest goes outside the parish, his offering is a separate amount from the fee for the
+   event (the blessing offering, the Mass fee, ...). The booking form shows the two on separate lines
+   and a reminder, and the payment adds them up. Services held in church never have it. */
+export const OFFSITE_SERVICES = new Set(['House Blessing', 'Business Dedication', 'Wake Mass', 'Anointing of the Sick']);
+
+/** True when the priest travels to the person for this service (by its stored `type`). */
+export const isOffsite = (typeName) => OFFSITE_SERVICES.has(typeName);
+
+/** The priest's offering for an off-site service, or 0 for one held at the parish. */
+export function priestOffering(typeName, { rules = current } = {}) {
+  return isOffsite(typeName) ? Math.max(0, Number(rules.fees.priestOffsite) || 0) : 0;
+}
+
+/** The priests to choose from. */
+export const parishPriests = (rules = current) => rules.priests;

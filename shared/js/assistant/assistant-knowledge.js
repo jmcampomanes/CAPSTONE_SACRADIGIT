@@ -100,6 +100,10 @@ export const REQUIREMENTS = {
     en: ["Death certificate of the deceased (photocopy)", 'Name of the funeral home and the preferred Mass time'],
     fil: ['Death certificate ng yumao (kopya)', 'Pangalan ng punerarya at gustong oras ng Misa'],
   },
+  'Wake Mass': {
+    en: ['Name of the deceased and the funeral home or address of the wake', 'The priest’s offering is separate from the Mass fee'],
+    fil: ['Pangalan ng yumao at ang punerarya o address ng burol', 'Hiwalay ang handog para sa pari sa bayad para sa Misa'],
+  },
   'Inurnment': {
     en: ['Death Certificate', 'Cremation Certificate', 'A niche in the parish columbary, fully paid (reserve one on the Columbary page; cash or installment; ₱100/month maintenance from first use)'],
     fil: ['Death Certificate', 'Cremation Certificate', 'Niche sa columbary ng parokya na bayad na nang buo (mag-request sa pahinang Columbary; cash o hulugan; ₱100 kada buwan na maintenance mula sa unang paggamit)'],
@@ -135,6 +139,7 @@ export const SERVICE_NAMES_FIL = {
   'Wedding': 'Kasal',
   'Holy Orders': 'Ordinasyon',
   'Funeral Mass': 'Misa para sa Yumao',
+  'Wake Mass': 'Misa sa Burol',
   'Inurnment': 'Paglalagak ng Abo (Inurnment)',
   'House Blessing': 'Pagbabasbas ng Bahay',
   'Vehicle / Item Blessing': 'Pagbabasbas ng Sasakyan / Gamit',
@@ -154,7 +159,8 @@ export const SERVICE_KEYWORDS = {
   'Wedding': ['wedding', 'marriage', 'marry', 'married', 'kasal', 'ikasal', 'magpakasal', 'kasalan', 'pre-cana', 'precana', 'cenomar', 'banns'],
   'Holy Orders': ['holy orders', 'ordination', 'ordinasyon', 'priesthood', 'pagpapari'],
   'Inurnment': ['inurnment', 'columbary', 'columbarium', 'niche', 'vault', 'urn', 'ashes', 'cremation', 'cremated', 'abo', 'nitso', 'kolumbaryo'],
-  'Funeral Mass': ['funeral', 'burial', 'wake', 'deceased', 'died', 'patay', 'namatay', 'yumao', 'libing', 'lamay', 'burol', 'punerarya'],
+  'Funeral Mass': ['funeral', 'burial', 'deceased', 'died', 'patay', 'namatay', 'yumao', 'libing', 'punerarya'],
+  'Wake Mass': ['wake', 'misa sa burol', 'lamay', 'burol', 'funeral home', 'misa sa lamay'],
   'House Blessing': ['house blessing', 'house', 'home', 'bahay', 'bagong bahay', 'condo', 'apartment'],
   'Vehicle / Item Blessing': ['vehicle', 'car', 'motorcycle', 'motor', 'kotse', 'sasakyan', 'jeep', 'tricycle'],
   'Business Dedication': ['business', 'store', 'shop', 'office blessing', 'negosyo', 'tindahan', 'opisina'],

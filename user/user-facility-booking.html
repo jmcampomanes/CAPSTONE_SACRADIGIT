@@ -325,8 +325,24 @@
 
               <div class="booking-col space-y-4">
                 <div id="q-purpose">
-                  <label class="form-label" for="book-purpose">Purpose / Event Name <span class="text-red-500">*</span></label>
-                  <input type="text" id="book-purpose" class="form-input" placeholder="e.g. Family Reunion, Bible Study" />
+                  <label class="form-label" for="book-event">Event Name <span class="text-red-500">*</span></label>
+                  <select id="book-event" class="form-input">
+                    <option value="">Choose the event…</option>
+                    <option>Birthday / Debut Party</option>
+                    <option>Wedding Reception</option>
+                    <option>Baptismal Reception</option>
+                    <option>Family Reunion</option>
+                    <option>Anniversary Celebration</option>
+                    <option>Bible Study / Catechesis</option>
+                    <option>Seminar / Workshop</option>
+                    <option>Meeting / Assembly</option>
+                    <option>Youth Activity</option>
+                    <option>Ministry Activity</option>
+                    <option>Fellowship / Community Event</option>
+                    <option>Wake / Funeral Gathering</option>
+                    <option value="__other">Other (please specify)</option>
+                  </select>
+                  <input type="text" id="book-purpose" class="form-input hidden mt-2" placeholder="Name of your event" maxlength="80" aria-label="Name of your event" />
                 </div>
 
                 <div id="q-attendees">

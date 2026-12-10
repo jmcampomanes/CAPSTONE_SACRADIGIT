@@ -55,7 +55,7 @@ export async function fetchTakenSlots(kind) {
     const err = errorsOf(res); if (err) throw err;
     return (res.data || []).map(r => kind === 'facility'
       ? { facilityName: r.name, date: r.date, startTime: r.time, endTime: r.endTime, status: r.status }
-      : { type: r.name, date: r.date, preferredDate: r.date, time: r.time, status: r.status });
+      : { type: r.name, date: r.date, preferredDate: r.date, time: r.time, status: r.status, priest: r.priest || '' });
   }
   const model = kind === 'facility' ? client.models.FacilityBooking : client.models.Blessing;
   const { data } = await model.list({ limit: 1000 });

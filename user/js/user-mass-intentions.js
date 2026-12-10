@@ -116,7 +116,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <p class="intention-note">${namesDisplay}</p>
           <div class="intention-meta">
             <span class="intention-date">Submitted ${formatShort(it.createdAt)}</span>
-            ${it.massDate ? `<span class="intention-mass-date">📅 Mass: ${formatShort(it.massDate)}</span>` : `<span class="badge badge-amber">Awaiting assignment</span>`}
+            ${it.massDate ? `<span class="intention-mass-date">📅 Mass: ${formatShort(it.massDate)}${it.massTime ? ' · ' + escapeHtml(it.massTime) : ''}</span>` : `<span class="badge badge-amber">Awaiting assignment</span>`}
             <span class="badge ${badgeClass[it.status] || 'badge-gray'}">${statusLabel[it.status] || it.status}</span>
           </div>
           <button type="button" class="intention-details-btn" data-id="${it.id}">See Details ›</button>
@@ -545,6 +545,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div><p class="modal-detail-item-label">Reference no.</p><p class="modal-detail-item-value">${trackingId('intention', it.id)}</p></div>
         <div><p class="modal-detail-item-label">Submitted</p><p class="modal-detail-item-value">${formatShort(it.createdAt)}</p></div>
         <div><p class="modal-detail-item-label">Mass Date</p><p class="modal-detail-item-value">${it.massDate ? formatShort(it.massDate) : 'Awaiting assignment'}</p></div>
+        <div><p class="modal-detail-item-label">Mass Time</p><p class="modal-detail-item-value">${it.massDate ? (it.massTime ? escapeHtml(it.massTime) : 'To be announced') : 'Awaiting assignment'}</p></div>
         <div><p class="modal-detail-item-label">Offering</p><p class="modal-detail-item-value text-green-700">${formatPeso(it.offering)}</p></div>
         ${it.status === 'cancelled' ? `
         <div><p class="modal-detail-item-label">Reason for Cancellation</p><p class="modal-detail-item-value">${escapeHtml(it.cancelReason) || 'No reason given'}</p></div>` : ''}

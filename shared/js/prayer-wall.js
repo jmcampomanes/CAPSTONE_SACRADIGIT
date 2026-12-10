@@ -14,11 +14,14 @@
      PrayerReaction requestId, reactorKey — one row per
                     person per request ("I prayed")
    An anonymous request never stores the person's name.
+   Bad words (English and Filipino) are replaced with asterisks
+   when saved and when shown — see profanity.js.
    Used by user/user-prayer-wall.js and
    Sacradigit/prayer-wall.js.
    ============================================ */
 
 import { client } from './amplify-init.js';
+import { maskProfanity } from './profanity.js';
 
 export const MAX_PRAYER_LENGTH = 500;
 /** Approved requests stay on the wall this long. */
@@ -31,7 +34,8 @@ const byNewest = (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 
 export function watchRequests(onChange, options = {}) {
   if (!prayerReady()) return () => {};
   const sub = client.models.PrayerRequest.observeQuery(options).subscribe({
-    next: ({ items }) => onChange(items.slice().sort(byNewest)),
+    // Bad words never show, even on a row saved before the filter existed.
+    next: ({ items }) => onChange(items.map(r => ({ ...r, body: maskProfanity(r.body) })).sort(byNewest)),
     error: (err) => console.error('Failed to load prayer requests:', err),
   });
   return () => sub.unsubscribe();

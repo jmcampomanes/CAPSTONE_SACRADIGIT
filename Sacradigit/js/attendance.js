@@ -17,6 +17,7 @@
 
 import { client } from '../../shared/js/amplify-init.js';
 import { isHeadAdmin } from '../../shared/js/auth.js';
+import { headcountOf, isHeadcountRow } from '../../shared/js/checkin-companions.js';
 
 const CAPACITY_KEY = 'sacradigit_church_capacity';
 const DEFAULT_CAPACITY = 300;
@@ -108,7 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const c of inRange) {
       const key = `${c.massDate}|${c.massTime || ''}`;
       if (!massMap.has(key)) massMap.set(key, { date: c.massDate, time: c.massTime || '', title: c.title || '', count: 0 });
-      massMap.get(key).count += 1;
+      massMap.get(key).count += headcountOf(c).total; // the person, the family they added, and the door headcount
     }
     const masses = [...massMap.values()];
 
@@ -120,10 +121,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---------- Stat tiles ---------- */
   function renderStats(inRange, masses) {
-    const people = new Set(inRange.map(c => c.parishionerKey || c.parishionerName).filter(Boolean));
-    $('stat-checkins').textContent = fmt(inRange.length);
+    const people = new Set(inRange.filter(c => !isHeadcountRow(c)).map(c => c.parishionerKey || c.parishionerName).filter(Boolean));
+    const counted = inRange.reduce((n, c) => n + headcountOf(c).total, 0);
+    $('stat-checkins').textContent = fmt(counted);
     $('stat-masses').textContent = fmt(masses.length);
-    $('stat-average').textContent = masses.length ? fmt(inRange.length / masses.length) : '0';
+    $('stat-average').textContent = masses.length ? fmt(counted / masses.length) : '0';
     $('stat-people').textContent = fmt(people.size);
   }
 
@@ -164,7 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const d = parseIso(w); d.setDate(d.getDate() + 7); w = localIso(d);
     }
     const byWeek = new Map(weeks.map(w => [w.start, w]));
-    inRange.forEach(c => { const w = byWeek.get(mondayOf(c.massDate)); if (w) w.count += 1; });
+    inRange.forEach(c => { const w = byWeek.get(mondayOf(c.massDate)); if (w) w.count += headcountOf(c).total; });
     masses.forEach(m => { const w = byWeek.get(mondayOf(m.date)); if (w) w.masses += 1; });
 
     if (!inRange.length) {

@@ -1660,6 +1660,7 @@ export const FIL = {
   "Baptism": "Binyag",
   "Wedding": "Kasal",
   "Funeral Mass": "Misa sa Libing",
+  "Wake Mass": "Misa sa Burol",
   "Anniversary Mass": "Misa ng Anibersaryo",
   "Please tell the parish why you need to reschedule.": "Pakisabi sa parokya kung bakit kailangan mong ilipat ang iskedyul.",
   "That is your current schedule — pick a different slot.": "Iyan ang kasalukuyan mong iskedyul — pumili ng ibang oras.",

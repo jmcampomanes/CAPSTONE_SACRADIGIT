@@ -158,7 +158,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const bookingBody    = document.getElementById('booking-fullscreen-body');
   const facilitySummary = document.getElementById('booking-facility-summary');
   const facilitySelect  = document.getElementById('book-facility');
-  const purposeInput       = document.getElementById('book-purpose');
+  const eventSelect        = document.getElementById('book-event');
+  const otherEventInput    = document.getElementById('book-purpose'); // only shown for "Other"
+  // The purpose is the chosen event, or what they typed under "Other". purposeInput keeps
+  // the old name so the steps below still read .value and style it the same way.
+  const purposeInput = {
+    get value() { return eventSelect.value === '__other' ? otherEventInput.value : eventSelect.value; },
+    set value(v) { eventSelect.value = v || ''; otherEventInput.value = ''; otherEventInput.classList.add('hidden'); },
+    classList: {
+      add: (c) => (eventSelect.value === '__other' ? otherEventInput : eventSelect).classList.add(c),
+      remove: (c) => { eventSelect.classList.remove(c); otherEventInput.classList.remove(c); },
+    },
+    addEventListener: (type, fn, opts) => { eventSelect.addEventListener(type === 'input' ? 'change' : type, fn, opts); otherEventInput.addEventListener(type, fn, opts); },
+  };
+  eventSelect.addEventListener('change', () => {
+    const other = eventSelect.value === '__other';
+    otherEventInput.classList.toggle('hidden', !other);
+    if (other) otherEventInput.focus({ preventScroll: true });
+  });
   const attendeesInput      = document.getElementById('book-attendees');
   const notesInput           = document.getElementById('book-notes');
 

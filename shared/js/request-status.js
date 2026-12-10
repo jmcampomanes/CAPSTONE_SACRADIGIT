@@ -147,5 +147,6 @@ export function blessingReach(pin, rules = parishRules()) {
 export function suggestedAmount(record, baseFee) {
   const d = parseDetails(record);
   const offered = Number(d[OFFERED_KEY]) || 0;
-  return Math.max(baseFee, offered) + (Number(d[DISTANCE_FEE_KEY]) || 0);
+  // The priest's offering (a visit outside the parish) is its own line on top of the service's amount.
+  return Math.max(baseFee, offered) + (Number(d[DISTANCE_FEE_KEY]) || 0) + (Number(d['Priest Offering']) || 0);
 }

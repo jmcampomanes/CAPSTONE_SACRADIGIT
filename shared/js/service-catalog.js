@@ -156,12 +156,27 @@ export const SERVICE_TYPES = [
       { id: 'candidate-name-ho', label: "Candidate's Full Name", kind: 'name', required: true, span2: true },
       { id: 'sending-diocese', label: 'Sending Diocese / Seminary', placeholder: 'e.g. Diocese of Cubao', required: false, span2: true },
     ] },
-  { id: 'funeral', name: 'Funeral Mass', category: 'special-mass', desc: 'Mass and rites for a deceased loved one.',
+  { id: 'funeral', name: 'Funeral Mass', category: 'special-mass', desc: 'Funeral Mass for a deceased loved one, held in the parish church.',
     iconBg: 'rgba(107,114,128,0.12)', iconColor: '#6b7280',
     icon: `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>`,
     fields: [
       { id: 'deceased-name', label: 'Full Name of Deceased', kind: 'name', required: true, span2: true },
       { id: 'requester-rel', label: 'Relationship to Deceased', placeholder: 'e.g. Son, Daughter, Spouse', required: true },
+    ] },
+  // The priest comes to the wake (the funeral home or the family's house) and says Mass there. Not the same
+  // as the Funeral Mass above, which is held in the church. The priest has to travel, so the office
+  // confirms it first (approval: true), and his offering is separate from the Mass fee (parish-rules.js).
+  { id: 'wake-mass', name: 'Wake Mass', category: 'special-mass', approval: true, desc: 'Misa sa Burol: the priest comes to the wake and says Mass for the deceased where the family is gathered.',
+    iconBg: 'rgba(91,95,168,0.12)', iconColor: '#5b5fa8',
+    icon: `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 2c1.5 2 2.5 3 2.5 4.5a2.5 2.5 0 01-5 0C9.5 5 10.5 4 12 2zM9 12h6v9H9zM12 9.5v2.5"/></svg>`,
+    fields: [
+      { id: 'wake-deceased', label: 'Full Name of Deceased', kind: 'name', required: true, span2: true },
+      { id: 'wake-relationship', label: 'Relationship to Deceased', placeholder: 'e.g. Son, Daughter, Spouse', required: true },
+      { id: 'wake-venue', label: 'Funeral Home / Venue', placeholder: 'e.g. St. Peter Funeral Homes, or "At home"', required: true },
+      // Same map locator as House Blessing. No distance limit: the distance fee covers far wakes.
+      { id: 'map-pin-wake', label: MAP_PIN_LABEL, kind: 'map', addressField: 'wake-address', place: 'wake', noReach: true, required: false, span2: true },
+      { id: 'wake-address', label: 'Wake Address', placeholder: 'e.g. 12 Mabini St., Cubao', required: true, span2: true },
+      { id: 'wake-note', kind: 'note', text: 'The priest travels to the wake, so the parish office confirms the schedule first. His offering is separate from the fee for the Mass. Please prepare a table for the Mass and have the name of the deceased ready.' },
     ] },
   // Waits for the office (approval: true): they check the niche is fully paid
   // and the certificates are in before confirming. See ./columbary.js.

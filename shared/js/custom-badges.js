@@ -185,7 +185,8 @@ export async function loadEveryonesRecords() {
   const [checkIns, donations, intentions, blessings, ministry, prefs] = await Promise.all([
     safe('MassCheckIn'), safe('Donation'), safe('MassIntention'), safe('Blessing'), safe('MinistrySignup'), safe('ParishionerPreference'),
   ]);
-  checkIns.forEach(c => add(c.parishionerName || c.parishionerKey, 'checkIns', c));
+  // An usher's door headcount (no phone) is not a parishioner, so it never earns anyone a badge.
+  checkIns.filter(c => !String(c.parishionerKey || '').startsWith('headcount:')).forEach(c => add(c.parishionerName || c.parishionerKey, 'checkIns', c));
   donations.forEach(d => add(d.donor, 'donations', d)); // same as the parishioner's own My Badges
   intentions.forEach(i => add(i.donor, 'intentions', i));
   blessings.forEach(b => add(b.requesterName, 'blessings', b));

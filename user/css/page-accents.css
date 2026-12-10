@@ -27,6 +27,7 @@
 :root[data-page="service-confirmation"] { --page-accent: #0f8a7a; --page-accent-soft: rgba(15,138,122,0.14); }
 :root[data-page="service-first-communion"] { --page-accent: #b5943e; --page-accent-soft: rgba(201,168,76,0.16); }
 :root[data-page="service-funeral-mass"] { --page-accent: #6b7280; --page-accent-soft: rgba(107,114,128,0.12); }
+:root[data-page="service-wake-mass"] { --page-accent: #5b5fa8; --page-accent-soft: rgba(91,95,168,0.12); }
 :root[data-page="service-holy-orders"] { --page-accent: #c2701c; --page-accent-soft: rgba(194,112,28,0.14); }
 :root[data-page="service-house-blessing"] { --page-accent: #b5943e; --page-accent-soft: rgba(201,168,76,0.16); }
 :root[data-page="service-inurnment"] { --page-accent: #6b7280; --page-accent-soft: rgba(107,114,128,0.12); }

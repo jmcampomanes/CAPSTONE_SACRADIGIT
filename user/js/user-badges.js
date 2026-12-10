@@ -20,6 +20,7 @@ import { currentUserName, currentUser } from '../../shared/js/auth.js';
 import { computeBadges, badgeIconSvg, parishionerKey, monthStreak, streakLabel } from '../../shared/js/badges.js';
 import { checkInReady, preferencesReady, submitCheckIn, listCheckInsFor, optedOutKeys, getPreference, setShowOnHonorRoll, formatCode, normalizeCode, checkInErrorMessage } from '../../shared/js/mass-checkin.js';
 import { openCheckInScanner } from './checkin-scanner.js';
+import { mountCompanionsPrompt } from '../../shared/js/checkin-companions.js';
 import { loadMyCustomBadges } from '../../shared/js/custom-badges.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -260,6 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await submitCheckIn({ sessionId, code, parishionerName: PARISHIONER_NAME });
       showResult(res);
       if (res.ok) {
+        if (res.checkIn?.id && !res.already) mountCompanionsPrompt(familyHost(), { checkInId: res.checkIn.id });
         codeInput.value = '';
         await loadCheckIns();
         render();
@@ -273,6 +275,14 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.disabled = false;
       btn.textContent = 'Check In';
     }
+  }
+
+  // "Did you bring family?" goes right under the result line.
+  function familyHost() {
+    let host = $('checkin-family');
+    if (!host) { host = document.createElement('div'); host.id = 'checkin-family'; $('checkin-result').insertAdjacentElement('afterend', host); }
+    host.innerHTML = '';
+    return host;
   }
 
   function showResult(res) {

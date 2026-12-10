@@ -50,6 +50,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('pr-lng').value = r.pin.lng;
     Object.keys(FEE_LABELS).forEach(k => { $(`pr-fee-${k}`).value = r.fees[k]; });
     DAY_FIELDS.forEach(([k]) => { $(`pr-${k}`).value = r[k]; });
+    $('pr-priests').value = (r.priests || []).join('\n');
     $('pr-refund').value = r.refundTerms || '';
     $('pr-maxkm').value = r.blessingMaxKm;
     $('pr-bands').innerHTML = r.distanceBands.map(bandRow).join('');
@@ -76,6 +77,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       pin: { lat: Number($('pr-lat').value), lng: Number($('pr-lng').value) },
       fees,
       ...Object.fromEntries(DAY_FIELDS.map(([k]) => [k, Number($(`pr-${k}`).value)])),
+      priests: $('pr-priests').value.split('\n').map(n => n.trim()).filter(Boolean),
       refundTerms: $('pr-refund').value.trim(),
       blessingMaxKm: Number($('pr-maxkm').value),
       distanceBands: bands,
@@ -88,6 +90,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!next.address || !Number.isFinite(next.pin.lat) || !Number.isFinite(next.pin.lng)) { showToast('Please check the address and map pin.', true); return; }
     if (Object.values(next.fees).some(v => !(v >= 0))) { showToast('Fees can’t be blank or negative.', true); return; }
     if (next.fees.weddingDown > next.fees.weddingTotal) { showToast('The down payment can’t be more than the wedding total.', true); return; }
+    if (!next.priests.length) { showToast('Add at least one priest.', true); return; }
+    if (new Set(next.priests.map(n => n.toLowerCase())).size !== next.priests.length) { showToast('Each priest should be listed once.', true); return; }
     if (!(next.blessingMaxKm > 0)) { showToast('Enter how far from the parish a house or business blessing can be.', true); return; }
     if (next.distanceBands.some(b => !(b.upToKm > 0) || !(b.surcharge >= 0))) { showToast('Each distance band needs a distance and a fee.', true); return; }
     $('pr-save').disabled = true;

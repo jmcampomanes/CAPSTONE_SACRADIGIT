@@ -1030,3 +1030,24 @@ body.svc-screen-open { overflow: hidden; }
 :root[data-theme="dark"] .bt-type-fee, :root[data-theme="dark"] .btn-link-sm { color: #b4b7e6; }
 :root[data-theme="dark"] .bt-empty, :root[data-theme="dark"] .bt-date-tag { background: #232c40; color: #e5e7eb; }
 :root[data-theme="dark"] .bt-admin-date { border-color: #343f57; }
+
+/* --- Choose a priest (shared/js/priest-picker.js) --- */
+.svc-priest-hint { font-size: .8rem; color: #6b7280; margin: .15rem 0 .5rem; }
+.svc-priest-list { display: grid; gap: .5rem; }
+.svc-priest { display: grid; grid-template-columns: auto 1fr; column-gap: .6rem; align-items: center;
+  padding: .6rem .8rem; border: 1px solid #e5e7eb; border-radius: .6rem; cursor: pointer; background: #fff; }
+.svc-priest:has(input:checked) { border-color: var(--page-accent, #8b8fc7); background: var(--page-accent-soft, rgba(139,143,199,.12)); }
+.svc-priest input { grid-row: span 2; }
+.svc-priest-name { font-weight: 600; font-size: .9rem; color: #111827; }
+.svc-priest-sub { font-size: .75rem; color: #15803d; }
+.svc-priest.is-taken { opacity: .55; cursor: not-allowed; background: #f9fafb; }
+.svc-priest.is-taken .svc-priest-sub { color: #b91c1c; }
+.svc-priest-box.has-error { outline: 2px solid #ef4444; outline-offset: 4px; border-radius: .5rem; }
+:root[data-theme="dark"] .svc-priest { border-color: #3a4459; background: #1c2332; }
+:root[data-theme="dark"] .svc-priest-name { color: #f1f3f7; }
+:root[data-theme="dark"] .svc-priest.is-taken { background: #161c29; }
+:root[data-theme="dark"] .svc-priest-hint { color: #aab3c7; }
+.svc-offsite-note { font-size: .85rem; color: #374151; background: #fffbeb; border: 1px solid #fde68a; border-radius: .6rem; padding: .7rem .85rem; margin-top: .6rem; }
+.svc-offsite-note strong { color: #92400e; }
+:root[data-theme="dark"] .svc-offsite-note { background: #2a2517; border-color: #5c4b1c; color: #e8dcc0; }
+:root[data-theme="dark"] .svc-offsite-note strong { color: #f3c969; }

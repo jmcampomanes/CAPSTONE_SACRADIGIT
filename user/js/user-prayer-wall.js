@@ -7,6 +7,7 @@
    ============================================ */
 
 import { currentUser } from '../../shared/js/auth.js';
+import { hasProfanity } from '../../shared/js/profanity.js';
 import {
   prayerReady, watchRequests, watchReactions, submitRequest, prayFor, tallyReactions,
   isOnWall, displayName, timeAgo, escapeHtml, MAX_PRAYER_LENGTH, WALL_DAYS,
@@ -50,11 +51,14 @@ document.addEventListener('DOMContentLoaded', () => {
   submitBtn.addEventListener('click', async () => {
     submitBtn.disabled = true;
     try {
+      const hadBadWords = hasProfanity(input.value);
       await submitRequest({ body: input.value, anonymous: anonBox.checked, authorName: me.name, authorKey: myKey });
       input.value = '';
       anonBox.checked = false;
       updateCounter();
-      window.showToast('Thank you. The parish office will review your request before it appears on the wall.');
+      window.showToast(hadBadWords
+        ? 'Thank you. Some words were hidden with asterisks to keep the wall respectful. The parish office will review your request before it appears.'
+        : 'Thank you. The parish office will review your request before it appears on the wall.');
     } catch (err) {
       console.error('Failed to post prayer request:', err);
       window.showToast(err.message || "Couldn't post your prayer request.", true);
